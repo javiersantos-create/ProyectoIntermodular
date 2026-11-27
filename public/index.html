@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trivia Fighter - Sala de prueba</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">TRIVIA FIGHTER · PROTOTIPO</p>
+    <h1>Sala de prueba</h1>
+    <p>Entra con un nombre para comprobar la conexión entre dos jugadores.</p>
+    <form id="join-form">
+      <label for="name">Nombre de usuario</label>
+      <div class="form-row"><input id="name" name="name" minlength="2" maxlength="20" required autocomplete="nickname" placeholder="Tu nombre"><button type="submit">Entrar</button></div>
+    </form>
+    <p id="message" role="status" aria-live="polite">Conectando con el servidor…</p>
+    <section aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
+    <p class="note">Esta es una prueba de conexión. El combate se añadirá en las siguientes etapas.</p>
+  </main>
+</body>
+</html>
