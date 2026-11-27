@@ -2,6 +2,8 @@
 
 Prototipo local para comprobar la conexión de dos jugadores. Cada uno elige un nombre distinto y ve «(YO)» junto al suyo. Aún no hay combate ni reconexión de partida.
 
+Cuando entran dos personas, cada una recibe preguntas independientes de un pequeño banco provisional. Tienen seis segundos para responder; el servidor verifica la respuesta, muestra el resultado y envía otra pregunta. Al desconectarse alguien, las preguntas se detienen hasta que haya dos jugadores de nuevo. Los niveles, el combate y la reconexión se incorporarán más adelante.
+
 ## Requisitos y ejecución
 
 Instala Node.js y un gestor de paquetes compatible con npm. En esta carpeta, ejecuta `npm install` y después `npm run dev`. Abre `http://localhost:3000` en dos pestañas y entra con nombres diferentes. Para parar el servidor, pulsa Ctrl+C.

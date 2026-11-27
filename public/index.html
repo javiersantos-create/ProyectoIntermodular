@@ -19,7 +19,14 @@
     </form>
     <p id="message" role="status" aria-live="polite">Conectando con el servidor…</p>
     <section aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
-    <p class="note">Esta es una prueba de conexión. El combate se añadirá en las siguientes etapas.</p>
+    <section id="quiz" hidden aria-labelledby="question-title">
+      <p id="category" class="eyebrow"></p>
+      <h2 id="question-title"></h2>
+      <p id="timer"></p>
+      <div id="answers" class="answers"></div>
+      <p id="result" role="status" aria-live="polite"></p>
+    </section>
+    <p class="note">Prueba provisional: cada jugador responde sus propias preguntas. Todavía no hay combate.</p>
   </main>
 </body>
 </html>
