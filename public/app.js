@@ -18,6 +18,20 @@ const combat = document.querySelector('#combat');
 const healthBars = document.querySelector('#health-bars');
 const matchTimer = document.querySelector('#match-timer');
 const matchResult = document.querySelector('#match-result');
+const rematch = document.querySelector('#rematch');
+const rematchMessage = document.querySelector('#rematch-message');
+const acceptRematch = document.querySelector('#rematch-accept');
+const declineRematch = document.querySelector('#rematch-decline');
+const secretKey = 'trivia-fighter-session';
+let resumeSecret = sessionStorage.getItem(secretKey);
+
+function resetSession(text) {
+  clearInterval(interval); clearInterval(matchInterval);
+  resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
+  quiz.hidden = true; combat.hidden = true; rematch.hidden = true;
+  list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
+  button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
+}
 
 function showHealth(players) {
   healthBars.replaceChildren();
@@ -31,7 +45,7 @@ function showHealth(players) {
   });
 }
 socket.on('match:started', (match) => {
-  combat.hidden = false; matchResult.textContent = ''; showHealth(match.players);
+  combat.hidden = false; rematch.hidden = true; acceptRematch.disabled = false; matchResult.textContent = ''; showHealth(match.players);
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
   const update = () => {
@@ -40,23 +54,42 @@ socket.on('match:started', (match) => {
   };
   update(); matchInterval = setInterval(update, 250);
 });
+socket.on('match:resumed', (match) => {
+  combat.hidden = false; showHealth(match.players); message.textContent = '¡Los dos jugadores han vuelto!';
+  clearInterval(matchInterval);
+  const end = performance.now() + match.durationMs;
+  const update = () => { const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000)); matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
+  update(); matchInterval = setInterval(update, 250);
+});
+socket.on('match:paused', (state) => { clearInterval(interval); quiz.hidden = true; message.textContent = state.message; });
 socket.on('match:health', (state) => showHealth(state.players));
 socket.on('match:finished', (match) => {
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);
   const winner = match.players.find((player) => player.id === match.winnerId);
-  matchResult.textContent = winner ? `${match.reason === 'ko' ? '¡K.O.! ' : 'Tiempo agotado. '}Ganador: ${winner.name}${winner.id === myId ? ' (YO)' : ''}.` : 'Tiempo agotado. ¡Empate!';
+  const reason = match.reason === 'ko' ? '¡K.O.! ' : match.reason === 'abandon' ? 'Abandono. ' : 'Tiempo agotado. ';
+  matchResult.textContent = winner ? `${reason}Ganador: ${winner.name}${winner.id === myId ? ' (YO)' : ''}.` : `${reason}¡Empate!`;
+  rematch.hidden = false; acceptRematch.disabled = false;
+  rematchMessage.textContent = `¿Quieres revancha? Hay ${Math.ceil(match.rematchMs / 1000)} segundos para que ambos acepten.`;
 });
-socket.on('match:interrupted', () => {
-  clearInterval(matchInterval); combat.hidden = true;
-  matchResult.textContent = 'Combate interrumpido: un jugador se ha desconectado.';
+socket.on('rematch:status', (state) => {
+  rematchMessage.textContent = state.accepted.includes(myId) ? 'Has aceptado. Esperando al rival…' : 'El rival ha pedido revancha. ¿Aceptas?';
 });
+socket.on('session:closed', (state) => resetSession(state.reason));
+acceptRematch.addEventListener('click', () => { acceptRematch.disabled = true; socket.emit('rematch:accept', (result) => { if (!result.ok) acceptRematch.disabled = false; }); });
+declineRematch.addEventListener('click', () => socket.emit('rematch:decline'));
 
-socket.on('connect', () => { message.textContent = 'Conectado. Elige tu nombre para entrar.'; button.disabled = false; });
+socket.on('connect', () => {
+  if (!resumeSecret) { message.textContent = 'Conectado. Elige tu nombre para entrar.'; button.disabled = false; return; }
+  message.textContent = 'Intentando recuperar tu partida…'; button.disabled = true;
+  socket.timeout(5000).emit('session:resume', resumeSecret, (error, result) => {
+    if (error || !result.ok) { resetSession('No se pudo recuperar la partida. Vuelve a entrar.'); return; }
+    myId = result.id; form.hidden = true; button.disabled = false;
+  });
+});
 socket.on('disconnect', () => {
-  clearInterval(interval); clearInterval(matchInterval); quiz.hidden = true; combat.hidden = true;
-  myId = null; list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; button.disabled = true;
-  message.textContent = 'Conexión perdida. Vuelve a entrar cuando se restablezca.';
+  clearInterval(interval); quiz.hidden = true; button.disabled = true;
+  message.textContent = 'Conexión perdida. Intentando volver a la partida…';
 });
 socket.on('quiz:waiting', () => { clearInterval(interval); quiz.hidden = true; });
 socket.on('quiz:question', (question) => {
@@ -86,7 +119,7 @@ form.addEventListener('submit', (event) => {
     button.disabled = false;
     if (error) { message.textContent = 'El servidor no ha respondido. Inténtalo de nuevo.'; return; }
     if (!result.ok) { message.textContent = result.error; return; }
-    myId = result.id; form.hidden = true;
+    myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); form.hidden = true;
   });
 });
 socket.on('players', (players) => {

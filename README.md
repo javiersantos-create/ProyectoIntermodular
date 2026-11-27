@@ -1,10 +1,12 @@
 # Trivia Fighter: prueba de sala
 
-Prototipo local para comprobar la conexión de dos jugadores. Cada uno elige un nombre distinto y ve «(YO)» junto al suyo. Aún no hay combate ni reconexión de partida.
+Prototipo local de combate de preguntas para dos jugadores. Cada uno elige un nombre distinto y ve «(YO)» junto al suyo.
 
-Cuando entran dos personas, cada una recibe preguntas independientes de un pequeño banco provisional. Tienen seis segundos para responder; el servidor verifica la respuesta, muestra el resultado y envía otra pregunta. Al desconectarse alguien, las preguntas se detienen hasta que haya dos jugadores de nuevo. Los niveles y la reconexión se incorporarán más adelante.
+Cuando entran dos personas, cada una recibe preguntas independientes de un pequeño banco provisional. Tienen diez segundos para responder; el servidor verifica la respuesta, muestra el resultado y envía otra pregunta. Los niveles se incorporarán más adelante.
 
-Combate provisional: 100 puntos de vida por jugador, 10 de daño por respuesta correcta y máximo tres minutos. El servidor decide el resultado por K.O. o por vida restante; la misma vida produce un empate. Si alguien se desconecta, el combate se interrumpe y no cuenta como victoria: la reconexión de 10 segundos está pendiente de implementación. Al terminar, hay que volver a entrar para iniciar otra partida; todavía no hay botón de revancha.
+Combate provisional: 100 puntos de vida por jugador, 10 de daño por respuesta correcta y máximo tres minutos. El servidor decide el resultado por K.O. o por vida restante; la misma vida produce un empate. Si alguien pierde la conexión durante el combate tiene 10 segundos para volver desde la misma pestaña. Mientras tanto se detienen las preguntas, pero el reloj sigue avanzando. Al regresar ambos reciben preguntas nuevas; si no regresa dentro de plazo, el rival conectado gana por abandono. Si termina antes el reloj general, se decide por vida. Si ambos se desconectan, la sesión se cierra sin ganador conectado.
+
+Al finalizar, ambos jugadores tienen 15 segundos para aceptar una revancha; con las dos aceptaciones empieza una partida nueva, y si alguien rechaza o se agota el plazo se vuelve al menú. El identificador y la credencial temporal de reconexión no son una cuenta de usuario y se conservan solo en la pestaña. Reiniciar el servidor invalida las sesiones.
 
 ## Requisitos y ejecución
 
