@@ -22,6 +22,12 @@ const rematch = document.querySelector('#rematch');
 const rematchMessage = document.querySelector('#rematch-message');
 const acceptRematch = document.querySelector('#rematch-accept');
 const declineRematch = document.querySelector('#rematch-decline');
+const characterSelect = document.querySelector('#character-select');
+const characterList = document.querySelector('#characters');
+const arena = document.querySelector('#arena');
+const fighters = document.querySelector('#fighters');
+const combatEvent = document.querySelector('#combat-event');
+let characters = [];
 const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
 
@@ -29,6 +35,7 @@ function resetSession(text) {
   clearInterval(interval); clearInterval(matchInterval);
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true;
+  characterSelect.hidden = true; combatEvent.textContent = '';
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
@@ -38,14 +45,50 @@ function showHealth(players) {
   players.forEach((player) => {
     const row = document.createElement('div'); row.className = 'health-row';
     const label = document.createElement('label');
-    label.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''}: ${player.health} / 100`;
+    const character = characters.find((item) => item.id === player.characterId);
+    label.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''} · ${character?.name ?? 'Sin elegir'}: ${player.health} / 100 · Racha: ${player.streak}`;
     const bar = document.createElement('progress'); bar.max = 100; bar.value = player.health;
     bar.setAttribute('aria-label', `Vida de ${player.name}`);
     row.append(label, bar); healthBars.appendChild(row);
   });
 }
+function showArena(match) {
+  if (match.stageUrl) arena.style.backgroundImage = `url("${match.stageUrl}")`;
+  fighters.replaceChildren();
+  match.players.forEach((player) => {
+    const character = characters.find((item) => item.id === player.characterId);
+    if (!character) return;
+    const figure = document.createElement('div'); figure.className = 'fighter';
+    const img = document.createElement('img'); img.src = character.imageUrl; img.alt = character.name;
+    const label = document.createElement('span'); label.textContent = `${character.name} · ${player.name}${player.id === myId ? ' (YO)' : ''}`;
+    figure.append(img, label); fighters.appendChild(figure);
+  });
+}
+async function loadCharacters() {
+  try {
+    const response = await fetch('/api/characters'); if (!response.ok) throw new Error('No se pudieron cargar los personajes.');
+    characters = await response.json(); characterList.replaceChildren();
+    characters.forEach((character) => {
+      const choice = document.createElement('button'); choice.type = 'button';
+      const img = document.createElement('img'); img.src = character.imageUrl; img.alt = '';
+      const label = document.createElement('span'); label.textContent = character.name;
+      const category = document.createElement('small'); category.textContent = character.category;
+      choice.append(img, label, category);
+      choice.addEventListener('click', () => {
+        characterList.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+        socket.timeout(5000).emit('character:select', character.id, (error, result) => {
+          if (error || !result.ok) { message.textContent = error ? 'No se pudo elegir. Inténtalo otra vez.' : result.error; characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; }); return; }
+          characterSelect.hidden = true; message.textContent = `Has elegido a ${character.name}. Esperando al rival…`;
+        });
+      });
+      characterList.appendChild(choice);
+    });
+    return true;
+  } catch { message.textContent = 'No se pudieron cargar los personajes. Recarga la página.'; return false; }
+}
+const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
-  combat.hidden = false; rematch.hidden = true; acceptRematch.disabled = false; matchResult.textContent = ''; showHealth(match.players);
+  characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
   const update = () => {
@@ -55,14 +98,18 @@ socket.on('match:started', (match) => {
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:resumed', (match) => {
-  combat.hidden = false; showHealth(match.players); message.textContent = '¡Los dos jugadores han vuelto!';
+  characterSelect.hidden = true; combat.hidden = false; showHealth(match.players); showArena(match); message.textContent = '¡Los dos jugadores han vuelto!';
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
   const update = () => { const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000)); matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:paused', (state) => { clearInterval(interval); quiz.hidden = true; message.textContent = state.message; });
-socket.on('match:health', (state) => showHealth(state.players));
+socket.on('match:health', (state) => {
+  showHealth(state.players);
+  const attacker = state.players.find((player) => player.id === state.attackerId);
+  if (state.damage > 0 && attacker) combatEvent.textContent = `${attacker.name}: ${state.specialist ? '¡Especialidad! ' : ''}${state.damage} de daño${state.healing ? ` y +${state.healing} de vida por racha` : ''}.`;
+});
 socket.on('match:finished', (match) => {
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);
@@ -79,7 +126,9 @@ socket.on('session:closed', (state) => resetSession(state.reason));
 acceptRematch.addEventListener('click', () => { acceptRematch.disabled = true; socket.emit('rematch:accept', (result) => { if (!result.ok) acceptRematch.disabled = false; }); });
 declineRematch.addEventListener('click', () => socket.emit('rematch:decline'));
 
-socket.on('connect', () => {
+socket.on('connect', async () => {
+  button.disabled = true;
+  if (!await charactersReady) return;
   if (!resumeSecret) { message.textContent = 'Conectado. Elige tu nombre para entrar.'; button.disabled = false; return; }
   message.textContent = 'Intentando recuperar tu partida…'; button.disabled = true;
   socket.timeout(5000).emit('session:resume', resumeSecret, (error, result) => {
@@ -120,14 +169,17 @@ form.addEventListener('submit', (event) => {
     if (error) { message.textContent = 'El servidor no ha respondido. Inténtalo de nuevo.'; return; }
     if (!result.ok) { message.textContent = result.error; return; }
     myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); form.hidden = true;
+    characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; });
+    characterSelect.hidden = false; message.textContent = 'Elige tu personaje.';
   });
 });
 socket.on('players', (players) => {
   list.replaceChildren(); count.textContent = `${players.length} / 2`;
   players.forEach((player) => {
     const item = document.createElement('li');
-    item.textContent = player.name + (player.id === myId ? ' (YO)' : '');
+    const character = characters.find((item) => item.id === player.characterId);
+    item.textContent = player.name + (player.id === myId ? ' (YO)' : '') + (character ? ` · ${character.name}` : ' · Eligiendo personaje');
     list.appendChild(item);
   });
-  if (myId) message.textContent = players.length === 2 ? '¡Los dos jugadores están conectados!' : 'Esperando a otro jugador…';
+  if (myId && characterSelect.hidden && combat.hidden) message.textContent = players.length === 2 ? 'Esperando la elección del rival…' : 'Esperando a otro jugador…';
 });

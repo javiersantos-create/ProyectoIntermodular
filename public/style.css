@@ -12,6 +12,14 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .answers button { min-height: 3rem; text-align: left; }
 .health-row label { margin: .8rem 0 .2rem; font-size: .9rem; }
+.characters { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: .65rem; }
+.characters button { padding: .4rem; text-align: center; background: #273f51; color: white; border: 1px solid #7294aa; }
+.characters img { width: 100%; height: 90px; object-fit: cover; border-radius: 5px; }
+.characters small { display: block; font-weight: 400; }
+.arena { min-height: 170px; background-size: cover; background-position: center; border-radius: 8px; overflow: hidden; }
+.fighters { min-height: 170px; display: flex; align-items: end; justify-content: space-around; background: #0006; }
+.fighter { text-align: center; font-weight: bold; text-shadow: 0 2px 4px #000; }
+.fighter img { display: block; width: 110px; height: 125px; object-fit: contain; }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 .match-result { font-size: 1.2rem; font-weight: 700; color: #fff0a5; }
 #result { min-height: 1.5em; font-weight: 700; }

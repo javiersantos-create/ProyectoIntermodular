@@ -4,6 +4,15 @@ import { io as client, Socket } from 'socket.io-client';
 import { createGameServer } from '../src/server';
 import { questions } from '../src/questions';
 
+async function joinAndSelect(s: Socket, name: string): Promise<{ok: boolean; id: string; secret: string}> {
+  const result: {ok: boolean; id: string; secret: string} = await new Promise((resolve) => s.emit('join', name, resolve));
+  if (result.ok) {
+    const selected: {ok: boolean} = await new Promise((resolve) => s.emit('character:select', name === 'Javier' ? 'valeria' : 'atlas', resolve));
+    assert.equal(selected.ok, true);
+  }
+  return result;
+}
+
 test('sala limita a dos jugadores y valida nombres', async (t) => {
   const server = createGameServer({ reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
@@ -18,7 +27,7 @@ test('sala limita a dos jugadores y valida nombres', async (t) => {
     return s;
   }
   const a = await connect(), b = await connect(), c = await connect();
-  const join = (s: Socket, name: string): Promise<{ok: boolean; id?: string}> => new Promise((resolve) => s.emit('join', name, resolve));
+  const join = joinAndSelect;
   const first = await join(a, 'Javier'); assert.equal(first.ok, true); assert.ok(first.id);
   assert.equal((await join(b, 'javier')).ok, false);
   const second = await join(b, 'Xavier'); assert.equal(second.ok, true); assert.notEqual(second.id, first.id);
@@ -38,7 +47,7 @@ test('preguntas independientes: acierto, fallo y tiempo agotado', async (t) => {
   const a = client(url), b = client(url, { forceNew: true });
   t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
   await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
-  const join = (s: Socket, name: string): Promise<{ok: boolean}> => new Promise((resolve) => s.emit('join', name, resolve));
+  const join = joinAndSelect;
   const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
   type VisibleQuestion = { token: string; text: string; options: string[]; correctIndex?: number };
   type Result = { token: string; outcome: string };
@@ -72,7 +81,7 @@ test('daño validado produce K.O. y detiene la partida', async (t) => {
   const a = client(url), b = client(url, { forceNew: true });
   t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
   await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
-  const join = (s: Socket, name: string): Promise<{id: string}> => new Promise((resolve) => s.emit('join', name, resolve));
+  const join = joinAndSelect;
   const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
   const playerA = await join(a, 'Javier');
   const questionPromise = next<{token: string; text: string; durationMs: number}>(a, 'quiz:question');
@@ -98,7 +107,7 @@ test('al terminar el tiempo gana quien conserva más vida y se reconoce el empat
     const a = client(url), b = client(url, { forceNew: true });
     t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
     await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
-    const join = (s: Socket, name: string): Promise<{id: string}> => new Promise((resolve) => s.emit('join', name, resolve));
+    const join = joinAndSelect;
     const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
     const playerA = await join(a, 'Javier');
     const question = next<{token: string; text: string}>(a, 'quiz:question');
@@ -121,7 +130,7 @@ test('reconexión conserva identidad y vida, rechaza credenciales falsas y conti
   t.after(() => { sockets.forEach((s) => s.disconnect()); server.io.close(); });
   const connect = async () => { const s = client(url, { forceNew: true, reconnection: false }); sockets.push(s); await new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); }); return s; };
   const next = <T>(s: Socket, e: string) => new Promise<T>((resolve) => s.once(e, resolve));
-  const join = (s: Socket, name: string): Promise<{id: string; secret: string}> => new Promise((resolve) => s.emit('join', name, resolve));
+  const join = joinAndSelect;
   const a = await connect(), b = await connect();
   const pa = await join(a, 'Javier');
   const question = next<{token: string; text: string}>(a, 'quiz:question');
@@ -150,7 +159,7 @@ test('abandono tras el plazo y caducidad de la revancha', async (t) => {
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
   t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
   await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
-  const join = (s: Socket, n: string): Promise<{id: string; secret: string}> => new Promise((resolve) => s.emit('join', n, resolve));
+  const join = joinAndSelect;
   const pa = await join(a, 'Javier'); const pb = await join(b, 'ChatGPT');
   const end = new Promise<{reason: string; winnerId: string}>((resolve) => a.once('match:finished', resolve));
   const closed = new Promise<void>((resolve) => a.once('session:closed', resolve));
@@ -170,7 +179,7 @@ test('revancha requiere dos aceptaciones y reinicia salud', async (t) => {
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
   t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
   await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
-  const join = (s: Socket, n: string): Promise<unknown> => new Promise((resolve) => s.emit('join', n, resolve));
+  const join = joinAndSelect;
   const next = <T>(s: Socket, e: string) => new Promise<T>((resolve) => s.once(e, resolve));
   await join(a, 'Javier'); const qPromise = next<{token: string; text: string}>(a, 'quiz:question');
   await join(b, 'ChatGPT'); const q = await qPromise;
@@ -184,4 +193,73 @@ test('revancha requiere dos aceptaciones y reinicia salud', async (t) => {
   const start = next<{players: Array<{health: number}>}>(a, 'match:started');
   assert.equal((await accept(b)).ok, true);
   assert.deepEqual((await start).players.map((p) => p.health), [100, 100]);
+});
+
+test('espera a ambos personajes y aplica especialidad y curación sin superar 100', async (t) => {
+  const server = createGameServer({ feedbackMs: 20, questionMs: 5000, matchMs: 10000 });
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
+  t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
+  await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
+  const join = (s: Socket, name: string): Promise<{id: string}> => new Promise((resolve) => s.emit('join', name, resolve));
+  const select = (s: Socket, character: string): Promise<{ok: boolean}> => new Promise((resolve) => s.emit('character:select', character, resolve));
+  const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
+  type Q = { token: string; text: string };
+  type Health = { players: Array<{id: string; health: number; streak: number}>; damage: number; healing: number; specialist: boolean };
+  const pa = await join(a, 'Javier'), pb = await join(b, 'ChatGPT');
+  assert.equal((await select(a, 'desconocido')).ok, false);
+  let starts = 0; a.on('match:started', () => starts++);
+  assert.equal((await select(a, 'atlas')).ok, true); assert.equal(starts, 0);
+  const qa1 = next<Q>(a, 'quiz:question'), qb1 = next<Q>(b, 'quiz:question');
+  const started = next<{stageUrl: string; players: Array<{characterId: string}>}>(a, 'match:started');
+  assert.equal((await select(b, 'valeria')).ok, true);
+  const start = await started; assert.match(start.stageUrl, /^\/assets\/escenarios\//);
+  assert.deepEqual(start.players.map((p) => p.characterId), ['atlas', 'valeria']);
+  assert.equal((await select(a, 'lexia')).ok, false);
+  const [first, rival] = await Promise.all([qa1, qb1]);
+  const hitA = next<Health>(a, 'match:health');
+  b.emit('quiz:answer', { token: rival.token, index: questions.find((q) => q.text === rival.text)!.correctIndex });
+  assert.equal((await hitA).players.find((p) => p.id === pa.id)?.health, 90);
+  const hitB = next<Health>(a, 'match:health'); const qa2 = next<Q>(a, 'quiz:question');
+  a.emit('quiz:answer', { token: first.token, index: questions.find((q) => q.text === first.text)!.correctIndex });
+  const bonus = await hitB; assert.equal(bonus.damage, 12); assert.equal(bonus.specialist, true);
+  assert.equal(bonus.players.find((p) => p.id === pb.id)?.health, 88);
+  const second = await qa2; const hitC = next<Health>(a, 'match:health'); const qa3 = next<Q>(a, 'quiz:question');
+  a.emit('quiz:answer', { token: second.token, index: questions.find((q) => q.text === second.text)!.correctIndex });
+  assert.equal((await hitC).damage, 10);
+  const third = await qa3; const heal = next<Health>(a, 'match:health');
+  a.emit('quiz:answer', { token: third.token, index: questions.find((q) => q.text === third.text)!.correctIndex });
+  const result = await heal; assert.equal(result.healing, 5);
+  assert.equal(result.players.find((p) => p.id === pa.id)?.health, 95);
+  assert.equal(result.players.find((p) => p.id === pa.id)?.streak, 3);
+  for (let streak = 4; streak <= 9; streak++) {
+    const q = await next<Q>(a, 'quiz:question'); const update = next<Health>(a, 'match:health');
+    a.emit('quiz:answer', { token: q.token, index: questions.find((item) => item.text === q.text)!.correctIndex });
+    const state = await update;
+    if (streak === 6 || streak === 9) assert.equal(state.players.find((p) => p.id === pa.id)?.health, 100);
+    if (streak === 9) assert.equal(state.healing, 0);
+  }
+  const wrong = await next<Q>(a, 'quiz:question'); const reset = next<Health>(a, 'match:health');
+  const answer = questions.find((q) => q.text === wrong.text)!.correctIndex;
+  a.emit('quiz:answer', { token: wrong.token, index: (answer + 1) % 4 });
+  assert.equal((await reset).players.find((p) => p.id === pa.id)?.streak, 0);
+});
+
+test('el catálogo y las imágenes de los ocho personajes están disponibles', async (t) => {
+  const server = createGameServer();
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.io.close());
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`;
+  const response = await fetch(`${url}/api/characters`); assert.equal(response.status, 200);
+  const characters = await response.json() as Array<{imageUrl: string; stageUrl: string}>;
+  assert.equal(characters.length, 8);
+  for (const character of characters) {
+    for (const asset of [character.imageUrl, character.stageUrl]) {
+      const result = await fetch(`${url}${asset}`); assert.equal(result.status, 200, asset);
+      assert.match(result.headers.get('content-type') ?? '', /^image\/jpeg/);
+      await result.arrayBuffer();
+    }
+  }
 });

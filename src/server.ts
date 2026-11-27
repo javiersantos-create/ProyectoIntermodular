@@ -5,8 +5,9 @@ import path from 'node:path';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { questions, Question } from './questions';
+import { characters } from './characters';
 
-type Player = { id: string; name: string; secret: string; socketId: string | null; health: number; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
+type Player = { id: string; name: string; secret: string; socketId: string | null; health: number; characterId: string | null; streak: number; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
 type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number };
 
 export function createGameServer(options: Config = {}) {
@@ -20,10 +21,13 @@ export function createGameServer(options: Config = {}) {
   const positions = new Map<string, number>();
   const votes = new Set<string>();
   let phase: 'waiting' | 'playing' | 'finished' = 'waiting';
+  let stageUrl: string | null = null;
   let matchDeadline = 0, generation = 0;
   let matchTimer: ReturnType<typeof setTimeout> | undefined, rematchTimer: ReturnType<typeof setTimeout> | undefined;
   app.use(express.static(path.resolve(process.cwd(), 'public')));
-  const publicPlayers = () => [...players.values()].map(({ id, name, health, socketId }) => ({ id, name, health, connected: socketId !== null }));
+  app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
+  app.get('/api/characters', (_req, res) => res.json(characters));
+  const publicPlayers = () => [...players.values()].map(({ id, name, health, socketId, characterId, streak }) => ({ id, name, health, characterId, streak, connected: socketId !== null }));
   const publishPlayers = () => io.emit('players', publicPlayers());
   const broadcast = (event: string, data?: unknown) => { for (const p of players.values()) if (p.socketId) io.to(p.socketId).emit(event, data); };
   const send = (id: string, event: string, data?: unknown) => { const socketId = players.get(id)?.socketId; if (socketId) io.to(socketId).emit(event, data); };
@@ -57,12 +61,15 @@ export function createGameServer(options: Config = {}) {
     send(id, 'quiz:question', { token, text: question.text, category: question.category, options: question.options, durationMs: questionMs });
   };
   const startMatch = () => {
-    if (players.size !== 2 || [...players.values()].some((p) => !p.socketId)) return;
+    if (players.size !== 2 || [...players.values()].some((p) => !p.socketId || !p.characterId)) return;
     clearTimeout(rematchTimer); clearQuestions(); positions.clear(); votes.clear();
-    for (const p of players.values()) p.health = 100;
+    for (const p of players.values()) { p.health = 100; p.streak = 0; }
+    const arenaOwners = [...players.values()];
+    const owner = arenaOwners[Math.floor(Math.random() * arenaOwners.length)];
+    stageUrl = characters.find((character) => character.id === owner.characterId)!.stageUrl;
     phase = 'playing'; matchDeadline = performance.now() + matchMs;
     matchTimer = setTimeout(() => finishMatch('time'), matchMs);
-    broadcast('match:started', { durationMs: matchMs, players: publicPlayers() });
+    broadcast('match:started', { durationMs: matchMs, players: publicPlayers(), stageUrl });
     const ids = [...players.keys()]; positions.set(ids[0], 0); positions.set(ids[1], 1);
     ids.forEach((id) => sendQuestion(id, generation));
   };
@@ -73,15 +80,22 @@ export function createGameServer(options: Config = {}) {
     clearTimeout(round.timer); rounds.delete(id);
     const timedOut = answer === null || performance.now() >= round.deadline;
     const correct = !timedOut && answer === round.question.correctIndex;
+    const attacker = players.get(id);
+    if (!attacker) return;
+    attacker.streak = correct ? attacker.streak + 1 : 0;
     send(id, 'quiz:result', { token, outcome: timedOut ? 'timeout' : correct ? 'correct' : 'incorrect', correctAnswer: round.question.options[round.question.correctIndex] });
     if (correct) {
       const opponent = [...players.values()].find((p) => p.id !== id);
       if (opponent) {
-        opponent.health = Math.max(0, opponent.health - damage);
-        broadcast('match:health', { players: publicPlayers(), attackerId: id, damage });
+        const specialist = characters.find((character) => character.id === attacker.characterId)?.category === round.question.category;
+        const attackDamage = damage + (specialist ? 2 : 0);
+        const healing = attacker.streak % 3 === 0 ? Math.min(5, 100 - attacker.health) : 0;
+        attacker.health += healing;
+        opponent.health = Math.max(0, opponent.health - attackDamage);
+        broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: attackDamage, specialist, healing });
         if (opponent.health === 0) return finishMatch('ko');
       }
-    }
+    } else broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: 0, specialist: false, healing: 0 });
     const session = generation;
     scheduled.set(id, setTimeout(() => { scheduled.delete(id); sendQuestion(id, session); }, feedbackMs));
   };
@@ -94,9 +108,16 @@ export function createGameServer(options: Config = {}) {
       if (name.length < 2 || name.length > 20 || /[\u0000-\u001f\u007f]/.test(name)) return ack({ ok: false, error: 'El nombre debe tener entre 2 y 20 caracteres.' });
       if (players.size >= 2 || phase !== 'waiting') return ack({ ok: false, error: 'La sala está completa.' });
       if ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return ack({ ok: false, error: 'Ese nombre ya está en uso.' });
-      const player: Player = { id: randomUUID(), name, secret: randomBytes(32).toString('hex'), socketId: socket.id, health: 100 };
+      const player: Player = { id: randomUUID(), name, secret: randomBytes(32).toString('hex'), socketId: socket.id, health: 100, characterId: null, streak: 0 };
       players.set(player.id, player); ack({ ok: true, id: player.id, secret: player.secret }); publishPlayers();
-      if (players.size === 2) startMatch();
+    });
+    socket.on('character:select', (characterId: unknown, ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      const p = findSocket(socket.id);
+      if (!p || phase !== 'waiting' || p.characterId) return ack({ ok: false, error: 'No puedes cambiar de personaje ahora.' });
+      if (typeof characterId !== 'string' || !characters.some((character) => character.id === characterId)) return ack({ ok: false, error: 'Selecciona un personaje válido.' });
+      p.characterId = characterId; ack({ ok: true }); publishPlayers();
+      if (players.size === 2 && [...players.values()].every((player) => player.characterId)) startMatch();
     });
     socket.on('session:resume', (secret: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
@@ -106,7 +127,7 @@ export function createGameServer(options: Config = {}) {
       clearTimeout(p.reconnectTimer); p.reconnectTimer = undefined; p.reconnectDeadline = undefined; p.socketId = socket.id;
       ack({ ok: true, id: p.id }); publishPlayers();
       if ([...players.values()].every((item) => item.socketId)) {
-        broadcast('match:resumed', { durationMs: Math.max(0, matchDeadline - performance.now()), players: publicPlayers() });
+        broadcast('match:resumed', { durationMs: Math.max(0, matchDeadline - performance.now()), players: publicPlayers(), stageUrl });
         for (const id of players.keys()) sendQuestion(id, generation);
       } else send(p.id, 'match:paused', { message: 'Esperando a que vuelva el otro jugador.' });
     });
