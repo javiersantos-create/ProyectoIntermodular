@@ -11,14 +11,19 @@
 <body>
   <main>
     <p class="eyebrow">TRIVIA FIGHTER · PROTOTIPO</p>
-    <h1>Sala de prueba</h1>
-    <p>Entra con un nombre para comprobar la conexión entre dos jugadores.</p>
+    <h1>Combate de prueba</h1>
+    <p>Entra con un nombre para enfrentarte a otro jugador.</p>
     <form id="join-form">
       <label for="name">Nombre de usuario</label>
       <div class="form-row"><input id="name" name="name" minlength="2" maxlength="20" required autocomplete="nickname" placeholder="Tu nombre"><button type="submit">Entrar</button></div>
     </form>
     <p id="message" role="status" aria-live="polite">Conectando con el servidor…</p>
     <section aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
+    <section id="combat" hidden aria-labelledby="combat-title">
+      <h2 id="combat-title">Combate <span id="match-timer"></span></h2>
+      <div id="health-bars"></div>
+    </section>
+    <p id="match-result" class="match-result" role="status" aria-live="polite"></p>
     <section id="quiz" hidden aria-labelledby="question-title">
       <p id="category" class="eyebrow"></p>
       <h2 id="question-title"></h2>
@@ -26,7 +31,7 @@
       <div id="answers" class="answers"></div>
       <p id="result" role="status" aria-live="polite"></p>
     </section>
-    <p class="note">Prueba provisional: cada jugador responde sus propias preguntas. Todavía no hay combate.</p>
+    <p class="note">Prototipo: cada acierto causa 10 puntos de daño. Todavía no hay personajes ni comodines.</p>
   </main>
 </body>
 </html>

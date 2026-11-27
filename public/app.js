@@ -13,10 +13,48 @@ const timerText = document.querySelector('#timer');
 const answers = document.querySelector('#answers');
 const resultText = document.querySelector('#result');
 let interval;
+let matchInterval;
+const combat = document.querySelector('#combat');
+const healthBars = document.querySelector('#health-bars');
+const matchTimer = document.querySelector('#match-timer');
+const matchResult = document.querySelector('#match-result');
+
+function showHealth(players) {
+  healthBars.replaceChildren();
+  players.forEach((player) => {
+    const row = document.createElement('div'); row.className = 'health-row';
+    const label = document.createElement('label');
+    label.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''}: ${player.health} / 100`;
+    const bar = document.createElement('progress'); bar.max = 100; bar.value = player.health;
+    bar.setAttribute('aria-label', `Vida de ${player.name}`);
+    row.append(label, bar); healthBars.appendChild(row);
+  });
+}
+socket.on('match:started', (match) => {
+  combat.hidden = false; matchResult.textContent = ''; showHealth(match.players);
+  clearInterval(matchInterval);
+  const end = performance.now() + match.durationMs;
+  const update = () => {
+    const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+    matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  };
+  update(); matchInterval = setInterval(update, 250);
+});
+socket.on('match:health', (state) => showHealth(state.players));
+socket.on('match:finished', (match) => {
+  clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
+  showHealth(match.players);
+  const winner = match.players.find((player) => player.id === match.winnerId);
+  matchResult.textContent = winner ? `${match.reason === 'ko' ? '¡K.O.! ' : 'Tiempo agotado. '}Ganador: ${winner.name}${winner.id === myId ? ' (YO)' : ''}.` : 'Tiempo agotado. ¡Empate!';
+});
+socket.on('match:interrupted', () => {
+  clearInterval(matchInterval); combat.hidden = true;
+  matchResult.textContent = 'Combate interrumpido: un jugador se ha desconectado.';
+});
 
 socket.on('connect', () => { message.textContent = 'Conectado. Elige tu nombre para entrar.'; button.disabled = false; });
 socket.on('disconnect', () => {
-  clearInterval(interval); quiz.hidden = true;
+  clearInterval(interval); clearInterval(matchInterval); quiz.hidden = true; combat.hidden = true;
   myId = null; list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; button.disabled = true;
   message.textContent = 'Conexión perdida. Vuelve a entrar cuando se restablezca.';
 });

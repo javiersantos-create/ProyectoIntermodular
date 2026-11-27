@@ -6,13 +6,19 @@ import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { questions, Question } from './questions';
 
-export function createGameServer(options: { questionMs?: number; feedbackMs?: number } = {}) {
+export function createGameServer(options: { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number } = {}) {
   const app = express();
   const httpServer = createServer(app);
   const io = new Server(httpServer);
   const players = new Map<string, string>();
   const questionMs = options.questionMs ?? 6000;
   const feedbackMs = options.feedbackMs ?? 1500;
+  const matchMs = options.matchMs ?? 180_000;
+  const damage = options.damage ?? 10;
+  let health = new Map<string, number>();
+  let matchDeadline = 0;
+  let matchTimer: ReturnType<typeof setTimeout> | undefined;
+  let matchActive = false;
   const rounds = new Map<string, { token: string; question: Question; deadline: number; timer: ReturnType<typeof setTimeout> }>();
   const scheduled = new Map<string, ReturnType<typeof setTimeout>>();
   const positions = new Map<string, number>();
@@ -20,15 +26,41 @@ export function createGameServer(options: { questionMs?: number; feedbackMs?: nu
   app.use(express.static(path.resolve(process.cwd(), 'public')));
 
   const publishPlayers = () => io.emit('players', Array.from(players, ([id, name]) => ({ id, name })));
-  const clearQuiz = () => {
+  const clearQuestions = () => {
     generation++;
     for (const round of rounds.values()) clearTimeout(round.timer);
     for (const timer of scheduled.values()) clearTimeout(timer);
     rounds.clear(); scheduled.clear(); positions.clear();
-    io.emit('quiz:waiting');
+  };
+  const stopMatch = () => {
+    matchActive = false;
+    clearTimeout(matchTimer);
+    matchTimer = undefined;
+    clearQuestions();
+  };
+  const publicHealth = () => [...players].map(([id, name]) => ({ id, name, health: health.get(id) ?? 0 }));
+  const finishMatch = (reason: 'ko' | 'time') => {
+    if (!matchActive) return;
+    const scoreboard = publicHealth();
+    const winner = scoreboard[0].health === scoreboard[1].health ? null : scoreboard.reduce((a, b) => a.health > b.health ? a : b);
+    stopMatch();
+    io.emit('match:finished', { reason, winnerId: winner?.id ?? null, players: scoreboard });
+  };
+  const startMatch = () => {
+    if (players.size !== 2) return;
+    clearQuestions();
+    health = new Map([...players.keys()].map((id) => [id, 100]));
+    matchActive = true;
+    matchDeadline = performance.now() + matchMs;
+    matchTimer = setTimeout(() => finishMatch('time'), matchMs);
+    io.emit('match:started', { durationMs: matchMs, players: publicHealth() });
+    const ids = [...players.keys()];
+    positions.set(ids[0], 0); positions.set(ids[1], 1);
+    ids.forEach((id) => sendQuestion(id, generation));
   };
   const sendQuestion = (id: string, session: number) => {
-    if (generation !== session || players.size !== 2 || !players.has(id)) return;
+    if (!matchActive || generation !== session || players.size !== 2 || !players.has(id)) return;
+    if (performance.now() >= matchDeadline) return finishMatch('time');
     const index = positions.get(id) ?? 0;
     const question = questions[index % questions.length];
     positions.set(id, index + 1);
@@ -40,12 +72,21 @@ export function createGameServer(options: { questionMs?: number; feedbackMs?: nu
   };
   const finishQuestion = (id: string, token: string, answer: unknown) => {
     const round = rounds.get(id);
-    if (!round || round.token !== token) return;
+    if (!matchActive || !round || round.token !== token) return;
+    if (performance.now() >= matchDeadline) return finishMatch('time');
     clearTimeout(round.timer);
     rounds.delete(id);
     const timedOut = answer === null || performance.now() >= round.deadline;
     const correct = !timedOut && answer === round.question.correctIndex;
     io.to(id).emit('quiz:result', { token, outcome: timedOut ? 'timeout' : correct ? 'correct' : 'incorrect', correctAnswer: round.question.options[round.question.correctIndex] });
+    if (correct) {
+      const opponent = [...players.keys()].find((playerId) => playerId !== id);
+      if (opponent) {
+        health.set(opponent, Math.max(0, (health.get(opponent) ?? 0) - damage));
+        io.emit('match:health', { players: publicHealth(), attackerId: id, damage });
+        if (health.get(opponent) === 0) return finishMatch('ko');
+      }
+    }
     const session = generation;
     const timer = setTimeout(() => { scheduled.delete(id); sendQuestion(id, session); }, feedbackMs);
     scheduled.set(id, timer);
@@ -64,12 +105,7 @@ export function createGameServer(options: { questionMs?: number; feedbackMs?: nu
       players.set(socket.id, name);
       ack({ ok: true, id: socket.id });
       publishPlayers();
-      if (players.size === 2) {
-        const ids = [...players.keys()];
-        positions.set(ids[0], 0);
-        positions.set(ids[1], 1);
-        ids.forEach((id) => sendQuestion(id, generation));
-      }
+      if (players.size === 2) startMatch();
     });
     socket.on('quiz:answer', (data: unknown) => {
       if (!data || typeof data !== 'object') return;
@@ -78,7 +114,11 @@ export function createGameServer(options: { questionMs?: number; feedbackMs?: nu
       finishQuestion(socket.id, token, index);
     });
     socket.on('disconnect', () => {
-      if (players.delete(socket.id)) { clearQuiz(); publishPlayers(); }
+      if (players.delete(socket.id)) {
+        stopMatch(); health.clear();
+        io.emit('match:interrupted');
+        io.emit('quiz:waiting'); publishPlayers();
+      }
     });
   });
   return { httpServer, io };
