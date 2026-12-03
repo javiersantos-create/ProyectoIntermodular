@@ -2,13 +2,20 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import path from 'node:path';
-import { randomUUID, randomBytes } from 'node:crypto';
+import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { questions, Question } from './questions';
 import { characters } from './characters';
 
-type Player = { id: string; name: string; secret: string; socketId: string | null; health: number; characterId: string | null; streak: number; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
-type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number };
+type Powerup = 'shield' | 'lifesteal' | 'fog';
+type Player = { id: string; name: string; secret: string; socketId: string | null; health: number; characterId: string | null; streak: number; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
+type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; drawPowerups?: () => Powerup[] };
+
+function drawPowerups(): Powerup[] {
+  const pool: Powerup[] = ['shield', 'lifesteal', 'fog'];
+  const first = pool.splice(randomInt(pool.length), 1)[0];
+  return [first, pool[randomInt(pool.length)]];
+}
 
 export function createGameServer(options: Config = {}) {
   const app = express(), httpServer = createServer(app), io = new Server(httpServer);
@@ -31,6 +38,14 @@ export function createGameServer(options: Config = {}) {
   const publishPlayers = () => io.emit('players', publicPlayers());
   const broadcast = (event: string, data?: unknown) => { for (const p of players.values()) if (p.socketId) io.to(p.socketId).emit(event, data); };
   const send = (id: string, event: string, data?: unknown) => { const socketId = players.get(id)?.socketId; if (socketId) io.to(socketId).emit(event, data); };
+  const sendPrivate = (p: Player) => send(p.id, 'game:private', {
+    inventory: [...p.inventory], shield: p.shield, lifesteal: p.lifesteal,
+    fogRemainingMs: Math.max(0, p.fogUntil - performance.now()),
+    completed: [...p.completed], specialtyCorrect: p.specialtyCorrect,
+    specialty: characters.find((c) => c.id === p.characterId)?.category ?? '',
+    ultimateReady: p.completed.size === 7 && p.specialtyCorrect === 2 && !p.ultimateUsed,
+    ultimateUsed: p.ultimateUsed,
+  });
   const findSocket = (socketId: string) => [...players.values()].find((p) => p.socketId === socketId);
   const clearQuestions = () => { generation++; for (const r of rounds.values()) clearTimeout(r.timer); for (const t of scheduled.values()) clearTimeout(t); rounds.clear(); scheduled.clear(); };
   const closeSession = (reason: string) => {
@@ -53,7 +68,11 @@ export function createGameServer(options: Config = {}) {
     if (phase !== 'playing' || generation !== session || [...players.values()].some((p) => !p.socketId)) return;
     if (performance.now() >= matchDeadline) return finishMatch('time');
     const player = players.get(id); if (!player?.socketId) return;
-    const index = positions.get(id) ?? 0, question = questions[index % questions.length];
+    const index = positions.get(id) ?? 0;
+    const specialty = characters.find((c) => c.id === player.characterId)!.category;
+    const inFinalStage = player.completed.size === 7 && player.specialtyCorrect < 2;
+    const pool = inFinalStage ? questions.filter((q) => q.category === specialty) : questions;
+    const question = pool[index % pool.length];
     positions.set(id, index + 1);
     const token = randomUUID(), deadline = performance.now() + questionMs;
     const timer = setTimeout(() => finishQuestion(id, token, null), questionMs);
@@ -63,13 +82,18 @@ export function createGameServer(options: Config = {}) {
   const startMatch = () => {
     if (players.size !== 2 || [...players.values()].some((p) => !p.socketId || !p.characterId)) return;
     clearTimeout(rematchTimer); clearQuestions(); positions.clear(); votes.clear();
-    for (const p of players.values()) { p.health = 100; p.streak = 0; }
+    for (const p of players.values()) {
+      p.health = 100; p.streak = 0; p.inventory = (options.drawPowerups ?? drawPowerups)();
+      p.shield = false; p.lifesteal = false; p.fogUntil = 0;
+      p.completed.clear(); p.specialtyCorrect = 0; p.ultimateUsed = false;
+    }
     const arenaOwners = [...players.values()];
     const owner = arenaOwners[Math.floor(Math.random() * arenaOwners.length)];
     stageUrl = characters.find((character) => character.id === owner.characterId)!.stageUrl;
     phase = 'playing'; matchDeadline = performance.now() + matchMs;
     matchTimer = setTimeout(() => finishMatch('time'), matchMs);
     broadcast('match:started', { durationMs: matchMs, players: publicPlayers(), stageUrl });
+    for (const p of players.values()) sendPrivate(p);
     const ids = [...players.keys()]; positions.set(ids[0], 0); positions.set(ids[1], 1);
     ids.forEach((id) => sendQuestion(id, generation));
   };
@@ -83,19 +107,29 @@ export function createGameServer(options: Config = {}) {
     const attacker = players.get(id);
     if (!attacker) return;
     attacker.streak = correct ? attacker.streak + 1 : 0;
+    if (correct) {
+      const specialty = characters.find((c) => c.id === attacker.characterId)!.category;
+      if (attacker.completed.size < 7 && round.question.category !== specialty) attacker.completed.add(round.question.category);
+      else if (attacker.completed.size === 7 && round.question.category === specialty && attacker.specialtyCorrect < 2) attacker.specialtyCorrect++;
+    }
     send(id, 'quiz:result', { token, outcome: timedOut ? 'timeout' : correct ? 'correct' : 'incorrect', correctAnswer: round.question.options[round.question.correctIndex] });
     if (correct) {
       const opponent = [...players.values()].find((p) => p.id !== id);
       if (opponent) {
         const specialist = characters.find((character) => character.id === attacker.characterId)?.category === round.question.category;
-        const attackDamage = damage + (specialist ? 2 : 0);
-        const healing = attacker.streak % 3 === 0 ? Math.min(5, 100 - attacker.health) : 0;
+        const blocked = opponent.shield;
+        if (blocked) opponent.shield = false;
+        const attackDamage = blocked ? 0 : damage + (specialist ? 2 : 0);
+        const requestedHealing = (attacker.streak % 3 === 0 ? 5 : 0) + (attacker.lifesteal ? 10 : 0);
+        attacker.lifesteal = false;
+        const healing = Math.min(requestedHealing, 100 - attacker.health);
         attacker.health += healing;
         opponent.health = Math.max(0, opponent.health - attackDamage);
-        broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: attackDamage, specialist, healing });
+        broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: attackDamage, specialist, healing, blocked });
+        sendPrivate(attacker); sendPrivate(opponent);
         if (opponent.health === 0) return finishMatch('ko');
       }
-    } else broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: 0, specialist: false, healing: 0 });
+    } else { broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: 0, specialist: false, healing: 0 }); sendPrivate(attacker); }
     const session = generation;
     scheduled.set(id, setTimeout(() => { scheduled.delete(id); sendQuestion(id, session); }, feedbackMs));
   };
@@ -108,7 +142,7 @@ export function createGameServer(options: Config = {}) {
       if (name.length < 2 || name.length > 20 || /[\u0000-\u001f\u007f]/.test(name)) return ack({ ok: false, error: 'El nombre debe tener entre 2 y 20 caracteres.' });
       if (players.size >= 2 || phase !== 'waiting') return ack({ ok: false, error: 'La sala está completa.' });
       if ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return ack({ ok: false, error: 'Ese nombre ya está en uso.' });
-      const player: Player = { id: randomUUID(), name, secret: randomBytes(32).toString('hex'), socketId: socket.id, health: 100, characterId: null, streak: 0 };
+      const player: Player = { id: randomUUID(), name, secret: randomBytes(32).toString('hex'), socketId: socket.id, health: 100, characterId: null, streak: 0, inventory: [], shield: false, lifesteal: false, fogUntil: 0, completed: new Set(), specialtyCorrect: 0, ultimateUsed: false };
       players.set(player.id, player); ack({ ok: true, id: player.id, secret: player.secret }); publishPlayers();
     });
     socket.on('character:select', (characterId: unknown, ack: unknown) => {
@@ -128,6 +162,7 @@ export function createGameServer(options: Config = {}) {
       ack({ ok: true, id: p.id }); publishPlayers();
       if ([...players.values()].every((item) => item.socketId)) {
         broadcast('match:resumed', { durationMs: Math.max(0, matchDeadline - performance.now()), players: publicPlayers(), stageUrl });
+        for (const player of players.values()) sendPrivate(player);
         for (const id of players.keys()) sendQuestion(id, generation);
       } else send(p.id, 'match:paused', { message: 'Esperando a que vuelva el otro jugador.' });
     });
@@ -136,6 +171,37 @@ export function createGameServer(options: Config = {}) {
       const { token, index } = data as { token?: unknown; index?: unknown };
       if (typeof token !== 'string' || !Number.isInteger(index) || (index as number) < 0 || (index as number) > 3) return;
       finishQuestion(p.id, token, index);
+    });
+    socket.on('powerup:use', (kind: unknown, ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      const p = findSocket(socket.id);
+      if (!p || phase !== 'playing' || [...players.values()].some((item) => !item.socketId)) return ack({ ok: false, error: 'No puedes usar comodines ahora.' });
+      if (performance.now() >= matchDeadline) { finishMatch('time'); return ack({ ok: false, error: 'El combate ha terminado.' }); }
+      if (kind !== 'shield' && kind !== 'lifesteal' && kind !== 'fog') return ack({ ok: false, error: 'Comodín desconocido.' });
+      const index = p.inventory.indexOf(kind);
+      if (index < 0) return ack({ ok: false, error: 'No dispones de este comodín.' });
+      const opponent = [...players.values()].find((item) => item.id !== p.id)!;
+      p.inventory.splice(index, 1);
+      if (kind === 'shield') p.shield = true;
+      if (kind === 'lifesteal') p.lifesteal = true;
+      if (kind === 'fog') { opponent.fogUntil = performance.now() + 2000; sendPrivate(opponent); }
+      ack({ ok: true }); sendPrivate(p);
+      broadcast('game:effect', { playerId: p.id, kind });
+    });
+    socket.on('ultimate:use', (ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      const p = findSocket(socket.id);
+      if (!p || phase !== 'playing' || [...players.values()].some((item) => !item.socketId)) return ack({ ok: false, error: 'No puedes usar el especial ahora.' });
+      if (performance.now() >= matchDeadline) { finishMatch('time'); return ack({ ok: false, error: 'El combate ha terminado.' }); }
+      if (p.ultimateUsed || p.completed.size !== 7 || p.specialtyCorrect !== 2) return ack({ ok: false, error: 'El especial aún no está listo.' });
+      const opponent = [...players.values()].find((item) => item.id !== p.id)!;
+      p.ultimateUsed = true;
+      const blocked = opponent.shield; opponent.shield = false;
+      const attackDamage = blocked ? 0 : 25;
+      opponent.health = Math.max(0, opponent.health - attackDamage);
+      ack({ ok: true }); sendPrivate(p); sendPrivate(opponent);
+      broadcast('match:health', { players: publicPlayers(), attackerId: p.id, damage: attackDamage, specialist: false, healing: 0, blocked, ultimate: true });
+      if (opponent.health === 0) finishMatch('ko');
     });
     socket.on('rematch:accept', (ack: unknown) => {
       if (typeof ack !== 'function') return;

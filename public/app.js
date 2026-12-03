@@ -27,6 +27,13 @@ const characterList = document.querySelector('#characters');
 const arena = document.querySelector('#arena');
 const fighters = document.querySelector('#fighters');
 const combatEvent = document.querySelector('#combat-event');
+const powerups = document.querySelector('#powerups');
+const powerStatus = document.querySelector('#power-status');
+const ultimateProgress = document.querySelector('#ultimate-progress');
+const ultimateButton = document.querySelector('#ultimate-button');
+const powerLabels = { shield: 'Escudo', lifesteal: 'Robo de vida', fog: 'Niebla' };
+const powerDescriptions = { shield: 'Bloquea el siguiente golpe, incluso un especial.', lifesteal: 'El siguiente acierto recupera hasta 10 puntos de vida.', fog: 'Aplica niebla visual al escenario rival durante 2 segundos.' };
+let privateState = null, gameActive = false, fogTimer, ultimateTimer;
 let characters = [];
 const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
@@ -36,9 +43,48 @@ function resetSession(text) {
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true;
   characterSelect.hidden = true; combatEvent.textContent = '';
+  gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); arena.classList.remove('fogged', 'ultimate-hit');
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
+function renderPowers() {
+  powerups.replaceChildren();
+  if (!privateState) { ultimateButton.disabled = true; return; }
+  if (!privateState.inventory.length) powerups.textContent = 'No quedan comodines.';
+  privateState.inventory.forEach((kind) => {
+    const choice = document.createElement('button'); choice.type = 'button';
+    choice.textContent = powerLabels[kind]; choice.title = powerDescriptions[kind]; choice.setAttribute('aria-label', `${powerLabels[kind]}: ${powerDescriptions[kind]}`); choice.disabled = !gameActive;
+    choice.addEventListener('click', () => {
+      choice.disabled = true;
+      socket.timeout(5000).emit('powerup:use', kind, (error, result) => {
+        if (error || !result?.ok) { powerStatus.textContent = error ? 'No se pudo usar el comodín.' : result.error; renderPowers(); }
+      });
+    });
+    powerups.appendChild(choice);
+  });
+  const active = [];
+  if (privateState.shield) active.push('Escudo preparado');
+  if (privateState.lifesteal) active.push('Robo de vida preparado');
+  powerStatus.textContent = active.join(' · ');
+  const categories = privateState.completed.length;
+  ultimateProgress.textContent = privateState.ultimateUsed ? 'Especial utilizado.' : `Categorías: ${categories}/7 · ${privateState.specialty}: ${privateState.specialtyCorrect}/2${categories < 7 ? ' (se cuentan después de las siete categorías)' : ''}`;
+  ultimateButton.disabled = !gameActive || !privateState.ultimateReady;
+}
+socket.on('game:private', (state) => {
+  privateState = state; renderPowers();
+  clearTimeout(fogTimer); arena.classList.toggle('fogged', state.fogRemainingMs > 0);
+  if (state.fogRemainingMs > 0) fogTimer = setTimeout(() => arena.classList.remove('fogged'), state.fogRemainingMs);
+});
+socket.on('game:effect', (effect) => {
+  const player = effect.playerId === myId ? 'Has' : 'El rival ha';
+  combatEvent.textContent = `${player} usado ${powerLabels[effect.kind]}.`;
+});
+ultimateButton.addEventListener('click', () => {
+  ultimateButton.disabled = true;
+  socket.timeout(5000).emit('ultimate:use', (error, result) => {
+    if (error || !result?.ok) { powerStatus.textContent = error ? 'No se pudo lanzar el especial.' : result.error; renderPowers(); }
+  });
+});
 
 function showHealth(players) {
   healthBars.replaceChildren();
@@ -88,6 +134,7 @@ async function loadCharacters() {
 }
 const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
+  gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
@@ -98,19 +145,22 @@ socket.on('match:started', (match) => {
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:resumed', (match) => {
+  gameActive = true; renderPowers();
   characterSelect.hidden = true; combat.hidden = false; showHealth(match.players); showArena(match); message.textContent = '¡Los dos jugadores han vuelto!';
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
   const update = () => { const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000)); matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
   update(); matchInterval = setInterval(update, 250);
 });
-socket.on('match:paused', (state) => { clearInterval(interval); quiz.hidden = true; message.textContent = state.message; });
+socket.on('match:paused', (state) => { gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; });
 socket.on('match:health', (state) => {
   showHealth(state.players);
+  if (state.ultimate) { clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit'); void arena.offsetWidth; arena.classList.add('ultimate-hit'); ultimateTimer = setTimeout(() => arena.classList.remove('ultimate-hit'), 650); }
   const attacker = state.players.find((player) => player.id === state.attackerId);
-  if (state.damage > 0 && attacker) combatEvent.textContent = `${attacker.name}: ${state.specialist ? '¡Especialidad! ' : ''}${state.damage} de daño${state.healing ? ` y +${state.healing} de vida por racha` : ''}.`;
+  if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
 });
 socket.on('match:finished', (match) => {
+  gameActive = false; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);
   const winner = match.players.find((player) => player.id === match.winnerId);
@@ -137,6 +187,7 @@ socket.on('connect', async () => {
   });
 });
 socket.on('disconnect', () => {
+  gameActive = false; renderPowers();
   clearInterval(interval); quiz.hidden = true; button.disabled = true;
   message.textContent = 'Conexión perdida. Intentando volver a la partida…';
 });

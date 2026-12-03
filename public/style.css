@@ -20,6 +20,12 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .fighters { min-height: 170px; display: flex; align-items: end; justify-content: space-around; background: #0006; }
 .fighter { text-align: center; font-weight: bold; text-shadow: 0 2px 4px #000; }
 .fighter img { display: block; width: 110px; height: 125px; object-fit: contain; }
+.powerups { display: flex; gap: .5rem; flex-wrap: wrap; }
+.powerups button { background: #d0b8ff; color: #1b1634; }
+.arena.fogged .fighters { filter: blur(3px); }
+.arena.ultimate-hit { animation: ultimate-flash .65s ease-out; }
+@keyframes ultimate-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 5px #ffe28a, 0 0 35px #db73ff; } }
+@media (prefers-reduced-motion: reduce) { .arena.fogged .fighters { filter: none; opacity: .65; } .arena.ultimate-hit { animation: none; outline: 3px solid #ffe28a; } }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 .match-result { font-size: 1.2rem; font-weight: 700; color: #fff0a5; }
 #result { min-height: 1.5em; font-weight: 700; }

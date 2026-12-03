@@ -263,3 +263,96 @@ test('el catálogo y las imágenes de los ocho personajes están disponibles', a
     }
   }
 });
+
+test('escudo bloquea un golpe y robo de vida cura el siguiente acierto una sola vez', async (t) => {
+  const server = createGameServer({ drawPowerups: () => ['shield', 'lifesteal'], feedbackMs: 10, reconnectMs: 30, rematchMs: 30 });
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
+  t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
+  await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
+  const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
+  const use = (s: Socket, kind: string): Promise<{ok: boolean}> => new Promise((resolve) => s.emit('powerup:use', kind, resolve));
+  const pa = await joinAndSelect(a, 'Javier');
+  const qa = next<{token: string; text: string}>(a, 'quiz:question');
+  const qb = next<{token: string; text: string}>(b, 'quiz:question');
+  const initial = next<{inventory: string[]}>(a, 'game:private');
+  const pb = await joinAndSelect(b, 'ChatGPT');
+  assert.deepEqual((await initial).inventory, ['shield', 'lifesteal']);
+  const [questionA, questionB] = await Promise.all([qa, qb]);
+  const damaged = next<{players: Array<{id: string; health: number}>}>(a, 'match:health');
+  b.emit('quiz:answer', { token: questionB.token, index: questions.find((q) => q.text === questionB.text)!.correctIndex });
+  assert.equal((await damaged).players.find((p) => p.id === pa.id)?.health, 90);
+  assert.equal((await use(a, 'lifesteal')).ok, true);
+  assert.equal((await use(a, 'lifesteal')).ok, false);
+  assert.equal((await use(b, 'shield')).ok, true);
+  const blocked = next<{blocked: boolean; damage: number; healing: number; players: Array<{id: string; health: number}>}>(a, 'match:health');
+  a.emit('quiz:answer', { token: questionA.token, index: questions.find((q) => q.text === questionA.text)!.correctIndex });
+  const result = await blocked;
+  assert.equal(result.blocked, true); assert.equal(result.damage, 0); assert.equal(result.healing, 10);
+  assert.equal(result.players.find((p) => p.id === pa.id)?.health, 100);
+  assert.equal(result.players.find((p) => p.id === pb.id)?.health, 100);
+  assert.equal((await use(b, 'shield')).ok, false);
+});
+
+test('niebla se aplica solo al rival y el inventario se conserva al reconectar', async (t) => {
+  const server = createGameServer({ drawPowerups: () => ['fog', 'shield'], reconnectMs: 500, rematchMs: 30 });
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, sockets: Socket[] = [];
+  t.after(() => { sockets.forEach((s) => s.disconnect()); server.io.close(); });
+  const connect = async () => { const s = client(url, { forceNew: true, reconnection: false }); sockets.push(s); await new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); }); return s; };
+  const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
+  const a = await connect(), b = await connect();
+  const pa = await joinAndSelect(a, 'Javier');
+  const initialA = next<unknown>(a, 'game:private'), initialB = next<unknown>(b, 'game:private');
+  await joinAndSelect(b, 'ChatGPT'); await Promise.all([initialA, initialB]);
+  const fog = next<{fogRemainingMs: number}>(b, 'game:private');
+  const use: {ok: boolean} = await new Promise((resolve) => a.emit('powerup:use', 'fog', resolve));
+  assert.equal(use.ok, true); assert.ok((await fog).fogRemainingMs > 0);
+  const paused = next<unknown>(b, 'match:paused'); a.disconnect(); await paused;
+  const restored = await connect();
+  const resumed = next<{inventory: string[]}>(restored, 'game:private');
+  const ack: {ok: boolean; id: string} = await new Promise((resolve) => restored.emit('session:resume', pa.secret, resolve));
+  assert.equal(ack.ok, true); assert.equal(ack.id, pa.id);
+  assert.deepEqual((await resumed).inventory, ['shield']);
+});
+
+test('especial requiere siete categorías y dos aciertos finales y solo se usa una vez', async (t) => {
+  for (const protect of [false, true]) {
+  const server = createGameServer({ drawPowerups: () => ['shield', 'fog'], damage: 0, feedbackMs: 5, reconnectMs: 30, rematchMs: 30 });
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
+  t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
+  await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
+  type Q = {token: string; text: string; category: string};
+  type State = {completed: string[]; specialtyCorrect: number; ultimateReady: boolean};
+  const queue: Q[] = []; let notify: (() => void) | undefined;
+  a.on('quiz:question', (q: Q) => { queue.push(q); notify?.(); notify = undefined; });
+  const nextQuestion = async () => { if (!queue.length) await new Promise<void>((resolve) => { notify = resolve; }); return queue.shift()!; };
+  const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
+  const useUltimate = (): Promise<{ok: boolean}> => new Promise((resolve) => a.emit('ultimate:use', resolve));
+  await joinAndSelect(a, 'Javier'); await joinAndSelect(b, 'ChatGPT');
+  assert.equal((await useUltimate()).ok, false);
+  let state: State = {completed: [], specialtyCorrect: 0, ultimateReady: false};
+  for (let count = 0; count < 12 && !state.ultimateReady; count++) {
+    const q = await nextQuestion();
+    if (state.completed.length === 7) assert.equal(q.category, 'Historia');
+    const updated = next<State>(a, 'game:private');
+    a.emit('quiz:answer', { token: q.token, index: questions.find((item) => item.text === q.text)!.correctIndex });
+    state = await updated;
+    if (state.completed.length < 7) assert.equal(state.specialtyCorrect, 0);
+  }
+  assert.equal(state.completed.length, 7); assert.equal(state.specialtyCorrect, 2); assert.equal(state.ultimateReady, true);
+  if (protect) {
+    const shield: {ok: boolean} = await new Promise((resolve) => b.emit('powerup:use', 'shield', resolve));
+    assert.equal(shield.ok, true);
+  }
+  const hit = next<{damage: number; ultimate: boolean; blocked: boolean}>(a, 'match:health');
+  assert.equal((await useUltimate()).ok, true);
+  const event = await hit; assert.equal(event.damage, protect ? 0 : 25); assert.equal(event.ultimate, true); assert.equal(event.blocked, protect);
+  assert.equal((await useUltimate()).ok, false);
+  a.disconnect(); b.disconnect(); server.io.close();
+  }
+});

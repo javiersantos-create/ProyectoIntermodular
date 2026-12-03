@@ -29,6 +29,18 @@
       <div id="arena" class="arena"><div id="fighters" class="fighters"></div></div>
       <div id="health-bars"></div>
       <p id="combat-event" role="status" aria-live="polite"></p>
+      <section aria-labelledby="power-title">
+        <h2 id="power-title">Tus comodines</h2>
+        <p class="note">Escudo: bloquea un golpe. Robo de vida: cura al acertar. Niebla: dificulta ver el escenario rival.</p>
+        <div id="powerups" class="powerups"></div>
+        <p id="power-status" role="status" aria-live="polite"></p>
+      </section>
+      <section aria-labelledby="ultimate-title">
+        <h2 id="ultimate-title">Ataque especial</h2>
+        <p class="note">Causa 25 de daño, salvo que el rival tenga un escudo preparado.</p>
+        <p id="ultimate-progress"></p>
+        <button id="ultimate-button" type="button" disabled>Lanzar especial</button>
+      </section>
     </section>
     <p id="match-result" class="match-result" role="status" aria-live="polite"></p>
     <section id="rematch" hidden aria-label="Revancha">

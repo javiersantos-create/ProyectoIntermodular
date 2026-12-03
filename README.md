@@ -8,6 +8,8 @@ Combate provisional: 100 puntos de vida por jugador, 10 de daño por respuesta c
 
 Antes del combate, cada persona elige uno de los ocho personajes disponibles; ambos pueden escoger el mismo. La partida comienza cuando ambos han elegido y se selecciona al azar uno de sus escenarios. Una respuesta correcta de la especialidad causa 12 puntos de daño en lugar de 10. Cada tres aciertos consecutivos se recuperan hasta cinco puntos de vida, con un máximo de 100; un fallo o el tiempo agotado rompe la racha. Las imágenes son ilustraciones estáticas provisionales y las preguntas aún no tienen dificultad adaptativa.
 
+Cada jugador recibe dos comodines distintos al azar: escudo bloquea el siguiente golpe (incluido el especial); robo de vida prepara una curación de hasta 10 puntos para el siguiente acierto; niebla difumina durante dos segundos el escenario rival sin tapar las preguntas. Para cargar el especial se necesita un acierto en cada una de las siete categorías ajenas a la especialidad y, después, dos aciertos en la especialidad propia; el servidor selecciona entonces preguntas de esa categoría. El especial inflige 25 de daño, puede ser bloqueado por un escudo y se usa una vez por partida. La asignación, efectos y progreso se reinician en una revancha y se conservan durante una reconexión. La niebla dura dos segundos reales, incluso si hay una interrupción.
+
 Al finalizar, ambos jugadores tienen 15 segundos para aceptar una revancha; con las dos aceptaciones empieza una partida nueva, y si alguien rechaza o se agota el plazo se vuelve al menú. El identificador y la credencial temporal de reconexión no son una cuenta de usuario y se conservan solo en la pestaña. Reiniciar el servidor invalida las sesiones.
 
 ## Requisitos y ejecución
