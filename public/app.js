@@ -46,6 +46,7 @@ const characterList = document.querySelector('#characters');
 const arena = document.querySelector('#arena');
 const fighters = document.querySelector('#fighters');
 const combatEvent = document.querySelector('#combat-event');
+const combatConnection = document.querySelector('#combat-connection');
 const powerups = document.querySelector('#powerups');
 const powerStatus = document.querySelector('#power-status');
 const ultimateProgress = document.querySelector('#ultimate-progress');
@@ -62,7 +63,7 @@ function resetSession(text) {
   clearInterval(interval); clearInterval(matchInterval); clearInterval(rematchInterval); rematchTimer.textContent = '';
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
-  characterSelect.hidden = true; combatEvent.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
+  characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); arena.classList.remove('fogged', 'ultimate-hit');
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
@@ -162,6 +163,7 @@ async function loadCharacters() {
 const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
   clearInterval(rematchInterval); rematchTimer.textContent = '';
+  combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.add('in-combat');
   botOffer.hidden = true; lobbyControls.hidden = true;
   gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
@@ -175,6 +177,7 @@ socket.on('match:started', (match) => {
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:resumed', (match) => {
+  combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.add('in-combat');
   gameActive = true; renderPowers();
   characterSelect.hidden = true; combat.hidden = false; showHealth(match.players); showArena(match); message.textContent = '¡Los dos jugadores han vuelto!';
@@ -183,7 +186,7 @@ socket.on('match:resumed', (match) => {
   const update = () => { const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000)); matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
   update(); matchInterval = setInterval(update, 250);
 });
-socket.on('match:paused', (state) => { gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; });
+socket.on('match:paused', (state) => { gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; combatConnection.textContent = `${state.message} El tiempo de combate sigue contando.`; combatConnection.hidden = false; });
 socket.on('match:offer-bot', () => { if (myId && !gameActive) botOffer.hidden = false; });
 socket.on('match:offer-cancelled', () => { botOffer.hidden = true; acceptBot.disabled = false; });
 acceptBot.addEventListener('click', () => {
@@ -207,6 +210,7 @@ socket.on('match:health', (state) => {
   if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
 });
 socket.on('match:finished', (match) => {
+  combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.remove('in-combat');
   gameActive = false; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
@@ -257,6 +261,7 @@ socket.on('disconnect', () => {
   gameActive = false; renderPowers();
   clearInterval(interval); quiz.hidden = true; button.disabled = true;
   message.textContent = 'Conexión perdida. Intentando volver a la partida…';
+  if (!combat.hidden) { combatConnection.textContent = 'Conexión perdida. Intentando volver a la partida… El tiempo sigue contando.'; combatConnection.hidden = false; }
 });
 socket.on('quiz:waiting', () => { clearInterval(interval); quiz.hidden = true; });
 socket.on('quiz:question', (question) => {
