@@ -3,6 +3,86 @@ import assert from 'node:assert/strict';
 import { io as client, Socket } from 'socket.io-client';
 import { createGameServer } from '../src/server';
 import { questions } from '../src/questions';
+import { characters } from '../src/characters';
+
+const createTestGameServer = (options: Parameters<typeof createGameServer>[0] = {}) =>
+  createGameServer({ orderAnswers: (answers) => [...answers], ...options, orderCategories: (categories) => [...categories] });
+
+test('el banco cubre ocho categorías y cinco niveles con respuestas válidas', () => {
+  assert.equal(questions.length, 48);
+  assert.equal(new Set(questions.map((q) => q.id)).size, questions.length);
+  for (const q of questions) {
+    assert.ok(q.text.trim().length > 0 && q.text.length <= 120, q.id);
+    assert.equal(q.options.length, 4, q.id);
+    assert.equal(new Set(q.options.map((option) => option.trim().toLocaleLowerCase('es'))).size, 4, q.id);
+    assert.ok(q.options.every((option) => option.trim().length > 0), q.id);
+    assert.ok(Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < 4, q.id);
+  }
+  assert.equal(new Set(questions.map((q) => q.category)).size, 8);
+  for (const character of characters) for (let level = 1; level <= 5; level++) {
+    const matches = questions.filter((q) => q.category === character.category && q.difficulty === level);
+    assert.ok(matches.length >= (level === 5 ? 2 : 1), `${character.category}: nivel ${level}`);
+  }
+});
+
+test('la dificultad sube y baja de forma individual, respeta límites y sobrevive a una reconexión', async (t) => {
+  const server = createTestGameServer({ damage: 0, questionMs: 1200, feedbackMs: 5, matchMs: 20000, reconnectMs: 500, rematchMs: 30 });
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, sockets: Socket[] = [];
+  t.after(() => { sockets.forEach((s) => s.disconnect()); server.io.close(); });
+  const connect = async () => { const s = client(url, { forceNew: true, reconnection: false }); sockets.push(s); await new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); }); return s; };
+  const next = <T>(s: Socket, e: string) => new Promise<T>((resolve) => s.once(e, resolve));
+  type Q = {token: string; text: string; difficulty: number};
+  const a = await connect(), b = await connect();
+  const pa = await joinAndSelect(a, 'Javier');
+  const initialA = next<Q>(a, 'quiz:question'), initialB = next<Q>(b, 'quiz:question');
+  await joinAndSelect(b, 'ChatGPT');
+  let q = await initialA; assert.equal(q.difficulty, 1); assert.equal((await initialB).difficulty, 1);
+  for (const expected of [2, 3, 4, 5, 5]) {
+    const upcoming = next<Q>(a, 'quiz:question');
+    a.emit('quiz:answer', { token: q.token, index: questions.find((item) => item.text === q.text)!.correctIndex });
+    q = await upcoming; assert.equal(q.difficulty, expected);
+  }
+  const afterWrong = next<Q>(a, 'quiz:question');
+  const answer = questions.find((item) => item.text === q.text)!.correctIndex;
+  a.emit('quiz:answer', { token: q.token, index: (answer + 1) % 4 });
+  q = await afterWrong; assert.equal(q.difficulty, 4);
+  const afterTimeout = next<Q>(a, 'quiz:question');
+  q = await afterTimeout; assert.equal(q.difficulty, 3);
+  const paused = next<unknown>(b, 'match:paused'); a.disconnect(); await paused;
+  const restored = await connect();
+  const privateState = next<{difficulty: number}>(restored, 'game:private');
+  const newQuestion = next<Q>(restored, 'quiz:question');
+  const ack: {ok: boolean; id: string} = await new Promise((resolve) => restored.emit('session:resume', pa.secret, resolve));
+  assert.equal(ack.ok, true); assert.equal(ack.id, pa.id);
+  assert.equal((await privateState).difficulty, 3); q = await newQuestion; assert.equal(q.difficulty, 3);
+  for (const expected of [2, 1, 1]) {
+    const upcoming = next<Q>(restored, 'quiz:question');
+    const correct = questions.find((item) => item.text === q.text)!.correctIndex;
+    restored.emit('quiz:answer', { token: q.token, index: (correct + 1) % 4 });
+    q = await upcoming; assert.equal(q.difficulty, expected);
+  }
+});
+
+test('el servidor valida correctamente las respuestas cuando se cambia su orden', async (t) => {
+  const server = createTestGameServer({ orderAnswers: (answers) => [...answers].reverse(), reconnectMs: 30, rematchMs: 30 });
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
+  t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
+  await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
+  const next = <T>(s: Socket, e: string) => new Promise<T>((resolve) => s.once(e, resolve));
+  await joinAndSelect(a, 'Javier');
+  const question = next<{token: string; text: string; options: string[]; correctIndex?: number}>(a, 'quiz:question');
+  await joinAndSelect(b, 'ChatGPT');
+  const q = await question, original = questions.find((item) => item.text === q.text)!;
+  assert.equal(q.correctIndex, undefined);
+  assert.notDeepEqual(q.options, original.options);
+  const result = next<{outcome: string}>(a, 'quiz:result');
+  a.emit('quiz:answer', { token: q.token, index: q.options.indexOf(original.options[original.correctIndex]) });
+  assert.equal((await result).outcome, 'correct');
+});
 
 async function joinAndSelect(s: Socket, name: string): Promise<{ok: boolean; id: string; secret: string}> {
   const result: {ok: boolean; id: string; secret: string} = await new Promise((resolve) => s.emit('join', name, resolve));
@@ -14,7 +94,7 @@ async function joinAndSelect(s: Socket, name: string): Promise<{ok: boolean; id:
 }
 
 test('sala limita a dos jugadores y valida nombres', async (t) => {
-  const server = createGameServer({ reconnectMs: 30, rematchMs: 30 });
+  const server = createTestGameServer({ reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address();
   assert.ok(address && typeof address !== 'string');
@@ -39,7 +119,7 @@ test('sala limita a dos jugadores y valida nombres', async (t) => {
 });
 
 test('preguntas independientes: acierto, fallo y tiempo agotado', async (t) => {
-  const server = createGameServer({ questionMs: 300, feedbackMs: 30 });
+  const server = createTestGameServer({ questionMs: 300, feedbackMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address();
   assert.ok(address && typeof address !== 'string');
@@ -74,7 +154,7 @@ test('preguntas independientes: acierto, fallo y tiempo agotado', async (t) => {
 });
 
 test('daño validado produce K.O. y detiene la partida', async (t) => {
-  const server = createGameServer({ damage: 100, feedbackMs: 20 });
+  const server = createTestGameServer({ damage: 100, feedbackMs: 20 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`;
@@ -100,7 +180,7 @@ test('daño validado produce K.O. y detiene la partida', async (t) => {
 
 test('al terminar el tiempo gana quien conserva más vida y se reconoce el empate', async (t) => {
   for (const doDamage of [false, true]) {
-    const server = createGameServer({ matchMs: 150, questionMs: 1000, feedbackMs: 1000 });
+    const server = createTestGameServer({ matchMs: 150, questionMs: 1000, feedbackMs: 1000 });
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
     const url = `http://127.0.0.1:${address.port}`;
@@ -123,7 +203,7 @@ test('al terminar el tiempo gana quien conserva más vida y se reconoce el empat
 });
 
 test('reconexión conserva identidad y vida, rechaza credenciales falsas y continúa', async (t) => {
-  const server = createGameServer({ reconnectMs: 500, matchMs: 5000 });
+  const server = createTestGameServer({ reconnectMs: 500, matchMs: 5000 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, sockets: Socket[] = [];
@@ -153,7 +233,7 @@ test('reconexión conserva identidad y vida, rechaza credenciales falsas y conti
 });
 
 test('abandono tras el plazo y caducidad de la revancha', async (t) => {
-  const server = createGameServer({ reconnectMs: 60, rematchMs: 70 });
+  const server = createTestGameServer({ reconnectMs: 60, rematchMs: 70 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
@@ -173,7 +253,7 @@ test('abandono tras el plazo y caducidad de la revancha', async (t) => {
 });
 
 test('revancha requiere dos aceptaciones y reinicia salud', async (t) => {
-  const server = createGameServer({ damage: 100, rematchMs: 500 });
+  const server = createTestGameServer({ damage: 100, rematchMs: 500 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
@@ -191,12 +271,14 @@ test('revancha requiere dos aceptaciones y reinicia salud', async (t) => {
   assert.equal((await accept(a)).ok, true); assert.equal((await accept(a)).ok, true);
   assert.equal(restarted, 0);
   const start = next<{players: Array<{health: number}>}>(a, 'match:started');
+  const rematchQuestion = next<{difficulty: number}>(a, 'quiz:question');
   assert.equal((await accept(b)).ok, true);
   assert.deepEqual((await start).players.map((p) => p.health), [100, 100]);
+  assert.equal((await rematchQuestion).difficulty, 1);
 });
 
 test('espera a ambos personajes y aplica especialidad y curación sin superar 100', async (t) => {
-  const server = createGameServer({ feedbackMs: 20, questionMs: 5000, matchMs: 10000 });
+  const server = createTestGameServer({ feedbackMs: 20, questionMs: 5000, matchMs: 10000 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
@@ -247,7 +329,7 @@ test('espera a ambos personajes y aplica especialidad y curación sin superar 10
 });
 
 test('el catálogo y las imágenes de los ocho personajes están disponibles', async (t) => {
-  const server = createGameServer();
+  const server = createTestGameServer();
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   t.after(() => server.io.close());
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
@@ -265,7 +347,7 @@ test('el catálogo y las imágenes de los ocho personajes están disponibles', a
 });
 
 test('escudo bloquea un golpe y robo de vida cura el siguiente acierto una sola vez', async (t) => {
-  const server = createGameServer({ drawPowerups: () => ['shield', 'lifesteal'], feedbackMs: 10, reconnectMs: 30, rematchMs: 30 });
+  const server = createTestGameServer({ drawPowerups: () => ['shield', 'lifesteal'], feedbackMs: 10, reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
@@ -296,7 +378,7 @@ test('escudo bloquea un golpe y robo de vida cura el siguiente acierto una sola 
 });
 
 test('niebla se aplica solo al rival y el inventario se conserva al reconectar', async (t) => {
-  const server = createGameServer({ drawPowerups: () => ['fog', 'shield'], reconnectMs: 500, rematchMs: 30 });
+  const server = createTestGameServer({ drawPowerups: () => ['fog', 'shield'], reconnectMs: 500, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, sockets: Socket[] = [];
@@ -320,7 +402,7 @@ test('niebla se aplica solo al rival y el inventario se conserva al reconectar',
 
 test('especial requiere siete categorías y dos aciertos finales y solo se usa una vez', async (t) => {
   for (const protect of [false, true]) {
-  const server = createGameServer({ drawPowerups: () => ['shield', 'fog'], damage: 0, feedbackMs: 5, reconnectMs: 30, rematchMs: 30 });
+  const server = createTestGameServer({ drawPowerups: () => ['shield', 'fog'], damage: 0, feedbackMs: 5, reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });

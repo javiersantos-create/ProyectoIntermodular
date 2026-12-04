@@ -194,7 +194,7 @@ socket.on('disconnect', () => {
 socket.on('quiz:waiting', () => { clearInterval(interval); quiz.hidden = true; });
 socket.on('quiz:question', (question) => {
   clearInterval(interval); quiz.hidden = false;
-  title.textContent = question.text; category.textContent = question.category; resultText.textContent = '';
+  title.textContent = question.text; category.textContent = `${question.category} · Nivel ${question.difficulty}/5`; resultText.textContent = '';
   answers.replaceChildren();
   const end = performance.now() + question.durationMs;
   const update = () => { timerText.textContent = `Tiempo: ${Math.max(0, Math.ceil((end - performance.now()) / 1000))} s`; };
