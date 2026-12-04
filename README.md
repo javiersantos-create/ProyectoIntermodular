@@ -2,6 +2,12 @@
 
 Prototipo local de combate de preguntas para dos jugadores. Cada uno elige un nombre distinto y ve «(YO)» junto al suyo.
 
+## Cuentas locales
+
+El registro opcional crea un usuario persistente con nombre único global (3 a 20 caracteres ASCII: letras sin acentos, números y guion bajo; mayúsculas y minúsculas se consideran iguales). El servidor identifica al jugador registrado como `@usuario` y reserva ese nombre frente a invitados. La contraseña debe tener al menos 12 caracteres. Se almacenan una derivación scrypt y una sal aleatoria, no la contraseña en texto plano; la sesión usa una cookie HttpOnly, SameSite Strict y un token almacenado mediante hash. La base SQLite queda en `data/accounts.sqlite`, excluida de Git. Se necesita Node.js 24 o superior.
+
+Se puede seguir jugando como invitado sin límite de partidas en este prototipo; el límite acordado de una prueba aún no se ha implementado. Las cuentas y sesiones dependen del archivo local: conviene realizar copias seguras. No hay recuperación de contraseña, verificación de correo ni administración de cuentas. Antes de un despliegue público se requieren HTTPS correctamente configurado (incluida la cookie Secure detrás de un proxy), protección y límites resistentes a abuso, revisión de seguridad y pruebas reales. El límite de intentos actual es local al proceso y no es una solución distribuida.
+
 En el menú puedes elegir «Contra otra persona» o «Contra la IA». El rival simulado funciona en el servidor sin servicios externos y tiene tres niveles: fácil, normal y difícil, con diferentes tiempos y probabilidades de acierto. Utiliza sus comodines cuando corresponde y lanza el especial al cargarlo. La IA siempre acepta la revancha. Su nivel de rival es independiente del nivel adaptativo de las preguntas de cada jugador.
 
 Al buscar a otra persona, después de elegir personaje se ofrece una partida contra la IA si pasan 20 segundos sin rival. La invitación se cancela si entra otra persona; el jugador decide si la acepta. Antes de empezar se puede cancelar la búsqueda y volver al menú. El servidor permite varias partidas independientes y empareja a dos personas en cada sala pública.

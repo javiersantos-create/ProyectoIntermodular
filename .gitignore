@@ -19,3 +19,6 @@ ios/
 
 # Runtime logs
 *.log
+
+# Local accounts and SQLite journal files
+data/
