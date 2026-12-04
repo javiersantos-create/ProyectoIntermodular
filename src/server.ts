@@ -5,11 +5,12 @@ import path from 'node:path';
 import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { questions, Question } from './questions';
+import { selectQuestion } from './question-selection';
 import { characters } from './characters';
 
 type Powerup = 'shield' | 'lifesteal' | 'fog';
 type BotLevel = 'easy' | 'normal' | 'hard';
-type Player = { id: string; name: string; secret: string; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
+type Player = { id: string; name: string; secret: string; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
 type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
@@ -100,7 +101,7 @@ export function createGameServer(options: Config = {}) {
   const createPlayer = (name: string, socketId: string | null, botLevel: BotLevel | null): Player => ({
     id: randomUUID(), name, secret: botLevel ? '' : randomBytes(32).toString('hex'), socketId, botLevel,
     health: 100, characterId: botLevel ? characters[randomInt(characters.length)].id : null, streak: 0,
-    difficulty: 1, categoryOrder: [], lastQuestionId: null, inventory: [], shield: false, lifesteal: false,
+    difficulty: 1, categoryOrder: [], lastQuestionId: null, usedQuestions: new Set(), inventory: [], shield: false, lifesteal: false,
     fogUntil: 0, completed: new Set(), specialtyCorrect: 0, ultimateUsed: false,
   });
   const addBot = (level: BotLevel) => {
@@ -139,9 +140,7 @@ export function createGameServer(options: Config = {}) {
     const selectedCategory = inFinalStage ? specialty : player.categoryOrder[index % player.categoryOrder.length];
     const pool = questions.filter((q) => q.category === selectedCategory && q.difficulty === player.difficulty);
     if (!pool.length) return closeSession('El banco de preguntas está incompleto para este nivel y categoría.');
-    const alternatives = pool.filter((q) => q.id !== player.lastQuestionId);
-    const eligible = alternatives.length ? alternatives : pool;
-    const question = eligible[randomInt(eligible.length)];
+    const question = selectQuestion(pool, player.usedQuestions, player.lastQuestionId);
     player.lastQuestionId = question.id;
     const answers = (options.orderAnswers ?? shuffleCategories)(question.options);
     const correctIndex = answers.indexOf(question.options[question.correctIndex]);
@@ -170,7 +169,7 @@ export function createGameServer(options: Config = {}) {
     let firstCategory: string | undefined;
     for (const p of players.values()) {
       p.health = 100; p.streak = 0; p.inventory = (options.drawPowerups ?? drawPowerups)();
-      p.difficulty = 1; p.lastQuestionId = null;
+      p.difficulty = 1; p.lastQuestionId = null; p.usedQuestions.clear();
       p.categoryOrder = (options.orderCategories ?? shuffleCategories)(categoryNames);
       if (p.categoryOrder[0] === firstCategory) p.categoryOrder.push(p.categoryOrder.shift()!);
       firstCategory = p.categoryOrder[0];

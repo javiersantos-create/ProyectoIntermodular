@@ -9,7 +9,7 @@ const createTestGameServer = (options: Parameters<typeof createGameServer>[0] = 
   createGameServer({ orderAnswers: (answers) => [...answers], ...options, orderCategories: (categories) => [...categories] });
 
 test('el banco cubre ocho categorías y cinco niveles con respuestas válidas', () => {
-  assert.equal(questions.length, 48);
+  assert.equal(questions.length, 88);
   assert.equal(new Set(questions.map((q) => q.id)).size, questions.length);
   for (const q of questions) {
     assert.ok(q.text.trim().length > 0 && q.text.length <= 120, q.id);
