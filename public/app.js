@@ -29,6 +29,7 @@ const answers = document.querySelector('#answers');
 const resultText = document.querySelector('#result');
 let interval;
 let matchInterval;
+let rematchInterval;
 const combat = document.querySelector('#combat');
 const healthBars = document.querySelector('#health-bars');
 const matchTimer = document.querySelector('#match-timer');
@@ -37,6 +38,7 @@ const matchSummary = document.querySelector('#match-summary');
 const summaryPlayers = document.querySelector('#summary-players');
 const rematch = document.querySelector('#rematch');
 const rematchMessage = document.querySelector('#rematch-message');
+const rematchTimer = document.querySelector('#rematch-timer');
 const acceptRematch = document.querySelector('#rematch-accept');
 const declineRematch = document.querySelector('#rematch-decline');
 const characterSelect = document.querySelector('#character-select');
@@ -57,7 +59,7 @@ let resumeSecret = sessionStorage.getItem(secretKey);
 
 function resetSession(text) {
   document.body.classList.remove('in-combat');
-  clearInterval(interval); clearInterval(matchInterval);
+  clearInterval(interval); clearInterval(matchInterval); clearInterval(rematchInterval); rematchTimer.textContent = '';
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
@@ -159,6 +161,7 @@ async function loadCharacters() {
 }
 const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
+  clearInterval(rematchInterval); rematchTimer.textContent = '';
   document.body.classList.add('in-combat');
   botOffer.hidden = true; lobbyControls.hidden = true;
   gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
@@ -224,6 +227,14 @@ socket.on('match:finished', (match) => {
   matchSummary.hidden = false;
   rematch.hidden = false; acceptRematch.disabled = false;
   rematchMessage.textContent = `¿Quieres revancha? Hay ${Math.ceil(match.rematchMs / 1000)} segundos para que ambos acepten.`;
+  clearInterval(rematchInterval);
+  const rematchEnd = performance.now() + match.rematchMs;
+  const updateRematch = () => {
+    const remaining = Math.max(0, Math.ceil((rematchEnd - performance.now()) / 1000));
+    rematchTimer.textContent = `Tiempo restante aproximado: ${remaining} s`;
+    if (remaining === 0) { clearInterval(rematchInterval); acceptRematch.disabled = true; }
+  };
+  updateRematch(); rematchInterval = setInterval(updateRematch, 250);
 });
 socket.on('rematch:status', (state) => {
   rematchMessage.textContent = state.accepted.includes(myId) ? 'Has aceptado. Esperando al rival…' : 'El rival ha pedido revancha. ¿Aceptas?';
