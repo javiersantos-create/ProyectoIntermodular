@@ -13,6 +13,12 @@ const offerLevel = document.querySelector('#offer-level');
 const acceptBot = document.querySelector('#accept-bot');
 const lobbyControls = document.querySelector('#lobby-controls');
 const leaveLobby = document.querySelector('#leave-lobby');
+const privateCodeField = document.querySelector('#private-code-field');
+const privateCodeInput = document.querySelector('#private-code');
+const roomInfo = document.querySelector('#room-info');
+const roomCodeText = document.querySelector('#room-code');
+const copyRoomCode = document.querySelector('#copy-room-code');
+const copyRoomMessage = document.querySelector('#copy-room-message');
 let myId = null;
 const quiz = document.querySelector('#quiz');
 const title = document.querySelector('#question-title');
@@ -49,12 +55,19 @@ let resumeSecret = sessionStorage.getItem(secretKey);
 function resetSession(text) {
   clearInterval(interval); clearInterval(matchInterval);
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
-  quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true;
+  quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = '';
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); arena.classList.remove('fogged', 'ultimate-hit');
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
+function showRoomCode(code) {
+  roomInfo.hidden = !code; roomCodeText.textContent = code ?? ''; copyRoomMessage.textContent = '';
+}
+copyRoomCode.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(roomCodeText.textContent); copyRoomMessage.textContent = 'Código copiado.'; }
+  catch { copyRoomMessage.textContent = 'Selecciona y copia el código que aparece arriba.'; }
+});
 function renderPowers() {
   powerups.replaceChildren();
   if (!privateState) { ultimateButton.disabled = true; return; }
@@ -208,7 +221,7 @@ socket.on('connect', async () => {
   message.textContent = 'Intentando recuperar tu partida…'; button.disabled = true;
   socket.timeout(5000).emit('session:resume', resumeSecret, (error, result) => {
     if (error || !result.ok) { resetSession('No se pudo recuperar la partida. Vuelve a entrar.'); return; }
-    myId = result.id; form.hidden = true; button.disabled = false;
+    myId = result.id; showRoomCode(result.roomCode); form.hidden = true; button.disabled = false;
   });
 });
 socket.on('disconnect', () => {
@@ -240,16 +253,16 @@ socket.on('quiz:result', (result) => {
 });
 form.addEventListener('submit', (event) => {
   event.preventDefault(); button.disabled = true;
-  socket.timeout(5000).emit('join', { name: nameInput.value, mode: mode.value, botLevel: botLevel.value }, (error, result) => {
+  socket.timeout(5000).emit('join', { name: nameInput.value, mode: mode.value, botLevel: botLevel.value, code: privateCodeInput.value }, (error, result) => {
     button.disabled = false;
     if (error) { message.textContent = 'El servidor no ha respondido. Inténtalo de nuevo.'; return; }
     if (!result.ok) { message.textContent = result.error; return; }
-    myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); form.hidden = true; lobbyControls.hidden = false;
+    myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); showRoomCode(result.roomCode); form.hidden = true; lobbyControls.hidden = false;
     characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; });
     characterSelect.hidden = false; message.textContent = 'Elige tu personaje.';
   });
 });
-mode.addEventListener('change', () => { botLevelField.hidden = mode.value !== 'bot'; });
+mode.addEventListener('change', () => { botLevelField.hidden = mode.value !== 'bot'; privateCodeField.hidden = mode.value !== 'private-join'; privateCodeInput.required = mode.value === 'private-join'; });
 socket.on('players', (players) => {
   list.replaceChildren(); count.textContent = `${players.length} / 2`;
   players.forEach((player) => {

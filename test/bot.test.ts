@@ -8,7 +8,7 @@ const next = <T>(socket: Socket, event: string) => new Promise<T>((resolve) => s
 const emit = <T>(socket: Socket, event: string, value: unknown): Promise<T> => new Promise((resolve) => socket.emit(event, value, resolve));
 const select = (socket: Socket, character = 'atlas') => emit<{ok: boolean}>(socket, 'character:select', character);
 
-test('modo IA ofrece tres niveles, crea rival identificado y bloquea terceros', async (t) => {
+test('modo IA ofrece tres niveles y aísla a otros jugadores en su propia sala', async (t) => {
   for (const [level, label] of [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']]) {
     const server = createGameServer({ botDelayMs: 200, reconnectMs: 20, rematchMs: 20 });
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
@@ -21,7 +21,7 @@ test('modo IA ofrece tres niveles, crea rival identificado y bloquea terceros', 
     assert.equal(invalid.ok, false);
     const joined = await emit<{ok: boolean; id: string}>(a, 'join', {name: `Rival IA · ${label}`, mode: 'bot', botLevel: level});
     assert.equal(joined.ok, true);
-    const denied = await emit<{ok: boolean}>(outsider, 'join', 'Tercero'); assert.equal(denied.ok, false);
+    const outsiderJoin = await emit<{ok: boolean; id: string}>(outsider, 'join', 'Tercero'); assert.equal(outsiderJoin.ok, true);
     const start = next<{players: Array<{id: string; name: string; isBot: boolean; connected: boolean; characterId: string}>}>(a, 'match:started');
     assert.equal((await select(a)).ok, true);
     const state = await start, bot = state.players.find((p) => p.isBot)!;
@@ -29,6 +29,7 @@ test('modo IA ofrece tres niveles, crea rival identificado y bloquea terceros', 
     assert.equal(leaveDuringMatch.ok, false);
     assert.ok(bot.connected); assert.ok(bot.name.includes(label)); assert.ok(bot.characterId);
     assert.notEqual(bot.name, state.players.find((p) => p.id === joined.id)?.name);
+    assert.ok(!state.players.some((p) => p.id === outsiderJoin.id));
     a.disconnect(); outsider.disconnect(); server.io.close();
   }
 });
@@ -41,10 +42,10 @@ test('cancelar antes de empezar libera la sala y elimina al rival IA', async (t)
   t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
   await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
   assert.equal((await emit<{ok: boolean}>(a, 'join', {name: 'Javier', mode: 'bot', botLevel: 'normal'})).ok, true);
-  assert.equal((await emit<{ok: boolean}>(b, 'join', 'Xavier')).ok, false);
+  assert.equal((await emit<{ok: boolean}>(b, 'join', 'Xavier')).ok, true);
   const left: {ok: boolean} = await new Promise((resolve) => a.emit('lobby:leave', resolve));
   assert.equal(left.ok, true);
-  assert.equal((await emit<{ok: boolean}>(b, 'join', 'Xavier')).ok, true);
+  assert.equal((await emit<{ok: boolean}>(a, 'join', 'Javier')).ok, true);
 });
 
 test('rival IA responde, usa escudo y acepta revancha tras el K.O.', async (t) => {

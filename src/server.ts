@@ -1,6 +1,6 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { Server } from 'socket.io';
+import { Server, Socket } from 'socket.io';
 import path from 'node:path';
 import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -11,6 +11,9 @@ type Powerup = 'shield' | 'lifesteal' | 'fog';
 type BotLevel = 'easy' | 'normal' | 'hard';
 type Player = { id: string; name: string; secret: string; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
 type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
+type Handler = (...args: any[]) => void;
+type RoomKind = 'public' | 'private' | 'bot';
+type Room = { kind: RoomKind; code: string | null; canJoin: () => boolean; isEmpty: () => boolean; attach: (socket: Socket) => { join: Handler; resume: Handler; detach: () => void } };
 
 const botLevels: Record<BotLevel, { label: string; accuracy: number; minDelay: number; maxDelay: number }> = {
   easy: { label: 'Fácil', accuracy: 45, minDelay: 5500, maxDelay: 8000 },
@@ -36,6 +39,25 @@ function shuffleCategories(categories: string[]): string[] {
 
 export function createGameServer(options: Config = {}) {
   const app = express(), httpServer = createServer(app), io = new Server(httpServer);
+  app.use(express.static(path.resolve(process.cwd(), 'public')));
+  app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
+  app.get('/api/characters', (_req, res) => res.json(characters));
+  const rooms = new Set<Room>();
+  const privateRooms = new Map<string, Room>();
+  const secretRooms = new Map<string, Room>();
+  const attachments = new Map<string, { room: Room; detach: () => void }>();
+  const releaseSocket = (id: string) => {
+    const binding = attachments.get(id); if (!binding) return;
+    attachments.delete(id); binding.detach();
+  };
+  const forgetRoom = (room: Room) => {
+    rooms.delete(room);
+    if (room.code) privateRooms.delete(room.code);
+    for (const [secret, target] of secretRooms) if (target === room) secretRooms.delete(secret);
+    for (const [id, binding] of attachments) if (binding.room === room) releaseSocket(id);
+  };
+  const createRoom = (kind: RoomKind, code: string | null): Room => {
+  let room: Room;
   const questionMs = options.questionMs ?? 10_000, feedbackMs = options.feedbackMs ?? 1_500;
   const matchMs = options.matchMs ?? 180_000, damage = options.damage ?? 10;
   const reconnectMs = options.reconnectMs ?? 10_000, rematchMs = options.rematchMs ?? 15_000;
@@ -51,13 +73,10 @@ export function createGameServer(options: Config = {}) {
   let matchDeadline = 0, generation = 0;
   let offerDeadline = 0, offerTimer: ReturnType<typeof setTimeout> | undefined;
   let matchTimer: ReturnType<typeof setTimeout> | undefined, rematchTimer: ReturnType<typeof setTimeout> | undefined;
-  app.use(express.static(path.resolve(process.cwd(), 'public')));
-  app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
-  app.get('/api/characters', (_req, res) => res.json(characters));
   const isConnected = (player: Player) => player.botLevel !== null || player.socketId !== null;
   const publicPlayers = () => [...players.values()].map((p) => ({ id: p.id, name: p.name, health: p.health, characterId: p.characterId, streak: p.streak, connected: isConnected(p), isBot: p.botLevel !== null }));
-  const publishPlayers = () => io.emit('players', publicPlayers());
   const broadcast = (event: string, data?: unknown) => { for (const p of players.values()) if (p.socketId) io.to(p.socketId).emit(event, data); };
+  const publishPlayers = () => broadcast('players', publicPlayers());
   const send = (id: string, event: string, data?: unknown) => { const socketId = players.get(id)?.socketId; if (socketId) io.to(socketId).emit(event, data); };
   const sendPrivate = (p: Player) => send(p.id, 'game:private', {
     inventory: [...p.inventory], shield: p.shield, lifesteal: p.lifesteal,
@@ -74,7 +93,7 @@ export function createGameServer(options: Config = {}) {
   const scheduleOffer = () => {
     cancelOffer();
     const human = [...players.values()].find((p) => p.botLevel === null);
-    if (phase !== 'waiting' || players.size !== 1 || !human?.socketId || !human.characterId) return;
+    if (kind !== 'public' || phase !== 'waiting' || players.size !== 1 || !human?.socketId || !human.characterId) return;
     offerDeadline = performance.now() + offerMs;
     offerTimer = setTimeout(() => { if (phase === 'waiting' && players.size === 1 && human.socketId) send(human.id, 'match:offer-bot'); }, offerMs);
   };
@@ -95,7 +114,7 @@ export function createGameServer(options: Config = {}) {
     clearQuestions(); clearTimeout(matchTimer); clearTimeout(rematchTimer); cancelOffer();
     for (const p of players.values()) clearTimeout(p.reconnectTimer);
     broadcast('session:closed', { reason });
-    players.clear(); positions.clear(); votes.clear(); phase = 'waiting'; publishPlayers();
+    players.clear(); positions.clear(); votes.clear(); phase = 'waiting'; forgetRoom(room);
   };
   const finishMatch = (reason: 'ko' | 'time' | 'abandon', forcedWinner?: string | null) => {
     if (phase !== 'playing') return;
@@ -244,8 +263,17 @@ export function createGameServer(options: Config = {}) {
     else if (bot.inventory.includes('lifesteal') && bot.health <= 90 && !bot.lifesteal) usePowerup(bot, 'lifesteal');
     else if (bot.inventory.includes('fog') && randomInt(4) === 0) usePowerup(bot, 'fog');
   };
-  io.on('connection', (socket) => {
-    socket.on('join', (rawName: unknown, ack: unknown) => {
+  const attach = (socket: Socket) => {
+    const listeners: Array<{ event: string; handler: Handler }> = [];
+    let join!: Handler, resume!: Handler;
+    const register = (event: string, handler: Handler) => {
+      if (event === 'join') { join = handler; return; }
+      if (event === 'session:resume') { resume = handler; return; }
+      const wrapped: Handler = event === 'disconnect' ? (...args) => { try { handler(...args); } finally { releaseSocket(socket.id); } } : handler;
+      socket.on(event, wrapped); listeners.push({ event, handler: wrapped });
+    };
+    const detach = () => { for (const listener of listeners) socket.off(listener.event, listener.handler); };
+    register('join', (rawName: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       if (findSocket(socket.id)) return ack({ ok: false, error: 'Ya estás en la sala.' });
       const request = typeof rawName === 'string' ? { name: rawName, mode: 'online', botLevel: 'normal' } : rawName;
@@ -263,7 +291,7 @@ export function createGameServer(options: Config = {}) {
       if (mode === 'bot' && isBotLevel(botLevel)) addBot(botLevel); else if (players.size === 2) cancelOffer();
       ack({ ok: true, id: player.id, secret: player.secret }); publishPlayers();
     });
-    socket.on('character:select', (characterId: unknown, ack: unknown) => {
+    register('character:select', (characterId: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       const p = findSocket(socket.id);
       if (!p || phase !== 'waiting' || p.characterId) return ack({ ok: false, error: 'No puedes cambiar de personaje ahora.' });
@@ -272,22 +300,24 @@ export function createGameServer(options: Config = {}) {
       if (players.size === 2 && [...players.values()].every((player) => player.characterId)) startMatch();
       else scheduleOffer();
     });
-    socket.on('lobby:leave', (ack: unknown) => {
+    register('lobby:leave', (ack: unknown) => {
       if (typeof ack !== 'function') return;
       const player = findSocket(socket.id);
       if (!player || phase !== 'waiting') return ack({ ok: false, error: 'La partida ya ha comenzado.' });
       players.delete(player.id);
+      secretRooms.delete(player.secret);
       for (const bot of [...players.values()].filter((item) => item.botLevel !== null)) players.delete(bot.id);
-      ack({ ok: true }); publishPlayers(); scheduleOffer();
+      ack({ ok: true }); releaseSocket(socket.id); publishPlayers();
+      if (players.size === 0) { cancelOffer(); forgetRoom(room); } else scheduleOffer();
     });
-    socket.on('bot:offer:accept', (level: unknown, ack: unknown) => {
+    register('bot:offer:accept', (level: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       const player = findSocket(socket.id);
       if (!player || phase !== 'waiting' || players.size !== 1 || !player.characterId || !offerDeadline || performance.now() < offerDeadline) return ack({ ok: false, error: 'La opción de IA aún no está disponible.' });
       if (!isBotLevel(level)) return ack({ ok: false, error: 'Selecciona un nivel de IA válido.' });
       addBot(level); ack({ ok: true }); publishPlayers(); startMatch();
     });
-    socket.on('session:resume', (secret: unknown, ack: unknown) => {
+    register('session:resume', (secret: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       if (typeof secret !== 'string' || findSocket(socket.id)) return ack({ ok: false });
       const p = [...players.values()].find((item) => item.botLevel === null && item.secret === secret);
@@ -300,39 +330,42 @@ export function createGameServer(options: Config = {}) {
         for (const id of players.keys()) sendQuestion(id, generation);
       } else send(p.id, 'match:paused', { message: 'Esperando a que vuelva el otro jugador.' });
     });
-    socket.on('quiz:answer', (data: unknown) => {
+    register('quiz:answer', (data: unknown) => {
       const p = findSocket(socket.id); if (!p || !data || typeof data !== 'object') return;
       const { token, index } = data as { token?: unknown; index?: unknown };
       if (typeof token !== 'string' || !Number.isInteger(index) || (index as number) < 0 || (index as number) > 3) return;
       finishQuestion(p.id, token, index);
     });
-    socket.on('powerup:use', (kind: unknown, ack: unknown) => {
+    register('powerup:use', (kind: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       const p = findSocket(socket.id);
       if (!p) return ack({ ok: false, error: 'No estás en una partida.' });
       ack(usePowerup(p, kind));
     });
-    socket.on('ultimate:use', (ack: unknown) => {
+    register('ultimate:use', (ack: unknown) => {
       if (typeof ack !== 'function') return;
       const p = findSocket(socket.id);
       if (!p) return ack({ ok: false, error: 'No estás en una partida.' });
       ack(useUltimate(p));
     });
-    socket.on('rematch:accept', (ack: unknown) => {
+    register('rematch:accept', (ack: unknown) => {
       if (typeof ack !== 'function') return;
       const p = findSocket(socket.id);
       if (!p || phase !== 'finished') return ack({ ok: false });
       votes.add(p.id); ack({ ok: true }); broadcast('rematch:status', { accepted: [...votes] });
       if (votes.size === 2 && [...players.values()].every(isConnected)) startMatch();
     });
-    socket.on('rematch:decline', () => { if (phase === 'finished' && findSocket(socket.id)) closeSession('La revancha no ha sido aceptada.'); });
-    socket.on('disconnect', () => {
+    register('rematch:decline', () => { if (phase === 'finished' && findSocket(socket.id)) closeSession('La revancha no ha sido aceptada.'); });
+    register('disconnect', () => {
       const p = findSocket(socket.id); if (!p) return;
       p.socketId = null;
       if (phase === 'waiting') {
         players.delete(p.id);
+        secretRooms.delete(p.secret);
         for (const bot of [...players.values()].filter((item) => item.botLevel !== null)) players.delete(bot.id);
-        publishPlayers(); scheduleOffer(); return;
+        publishPlayers();
+        if (players.size === 0) { cancelOffer(); forgetRoom(room); } else scheduleOffer();
+        return;
       }
       if (phase === 'finished') { closeSession('Un jugador ha salido. La revancha se ha cancelado.'); return; }
       clearQuestions(); publishPlayers();
@@ -344,6 +377,59 @@ export function createGameServer(options: Config = {}) {
         finishMatch('abandon', opponent?.id ?? null);
         if (!opponent) closeSession('Ambos jugadores se han desconectado.');
       }, reconnectMs);
+    });
+    return { join, resume, detach };
+  };
+  room = { kind, code, canJoin: () => phase === 'waiting' && players.size < 2, isEmpty: () => players.size === 0, attach };
+  rooms.add(room);
+  if (code) privateRooms.set(code, room);
+  return room;
+  };
+  const makeCode = () => {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code: string;
+    do { code = Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join(''); } while (privateRooms.has(code));
+    return code;
+  };
+  io.on('connection', (socket) => {
+    socket.on('join', (raw: unknown, ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      if (attachments.has(socket.id)) return ack({ ok: false, error: 'Ya estás en una sala.' });
+      const request = typeof raw === 'string' ? { name: raw, mode: 'online' } : raw;
+      if (!request || typeof request !== 'object') return ack({ ok: false, error: 'Datos de entrada inválidos.' });
+      const data = request as { name?: unknown; mode?: unknown; code?: unknown; botLevel?: unknown };
+      const mode = data.mode ?? 'online';
+      let room: Room | undefined;
+      if (mode === 'online') room = [...rooms].find((item) => item.kind === 'public' && item.canJoin()) ?? createRoom('public', null);
+      else if (mode === 'bot') room = createRoom('bot', null);
+      else if (mode === 'private-create') room = createRoom('private', makeCode());
+      else if (mode === 'private-join') {
+        const code = typeof data.code === 'string' ? data.code.trim().toUpperCase() : '';
+        if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) return ack({ ok: false, error: 'Introduce un código válido de seis caracteres.' });
+        room = privateRooms.get(code);
+        if (!room) return ack({ ok: false, error: 'No existe una sala activa con ese código.' });
+        if (!room.canJoin()) return ack({ ok: false, error: 'La sala está llena o ya ha comenzado.' });
+      } else return ack({ ok: false, error: 'Selecciona un modo válido.' });
+      const target = room;
+      const binding = target.attach(socket);
+      attachments.set(socket.id, { room: target, detach: binding.detach });
+      const normalized = { ...data, mode: mode === 'bot' ? 'bot' : 'online' };
+      binding.join(normalized, (result: { ok: boolean; secret?: string }) => {
+        if (!result.ok) { releaseSocket(socket.id); if (target.isEmpty()) forgetRoom(target); return ack(result); }
+        if (result.secret) secretRooms.set(result.secret, target);
+        ack({ ...result, roomCode: target.code });
+      });
+    });
+    socket.on('session:resume', (secret: unknown, ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      if (typeof secret !== 'string' || attachments.has(socket.id)) return ack({ ok: false });
+      const target = secretRooms.get(secret); if (!target) return ack({ ok: false });
+      const binding = target.attach(socket);
+      attachments.set(socket.id, { room: target, detach: binding.detach });
+      binding.resume(secret, (result: { ok: boolean }) => {
+        if (!result.ok) releaseSocket(socket.id);
+        ack({ ...result, roomCode: result.ok ? target.code : null });
+      });
     });
   });
   return { httpServer, io };

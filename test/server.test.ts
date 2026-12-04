@@ -93,7 +93,7 @@ async function joinAndSelect(s: Socket, name: string): Promise<{ok: boolean; id:
   return result;
 }
 
-test('sala limita a dos jugadores y valida nombres', async (t) => {
+test('cada sala limita a dos jugadores y valida nombres', async (t) => {
   const server = createTestGameServer({ reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address();
@@ -111,11 +111,13 @@ test('sala limita a dos jugadores y valida nombres', async (t) => {
   const first = await join(a, 'Javier'); assert.equal(first.ok, true); assert.ok(first.id);
   assert.equal((await join(b, 'javier')).ok, false);
   const second = await join(b, 'Xavier'); assert.equal(second.ok, true); assert.notEqual(second.id, first.id);
-  assert.equal((await join(c, 'Tercero')).ok, false);
+  const cPlayers = new Promise<Array<{name: string}>>((resolve) => c.once('players', resolve));
+  assert.equal((await join(c, 'Tercero')).ok, true);
+  assert.deepEqual((await cPlayers).map((player) => player.name), ['Tercero']);
   const closed = new Promise<void>((resolve) => a.once('session:closed', resolve));
   b.disconnect();
   await closed;
-  assert.equal((await join(c, 'Tercero')).ok, true);
+  assert.equal((await join(c, 'Tercero')).ok, false);
 });
 
 test('preguntas independientes: acierto, fallo y tiempo agotado', async (t) => {

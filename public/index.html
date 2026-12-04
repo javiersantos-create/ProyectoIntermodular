@@ -17,15 +17,25 @@
       <label for="name">Nombre de usuario</label>
       <div class="form-row"><input id="name" name="name" minlength="2" maxlength="20" required autocomplete="nickname" placeholder="Tu nombre"></div>
       <label for="mode">Modo de juego</label>
-      <select id="mode"><option value="online">Contra otra persona</option><option value="bot">Contra la IA</option></select>
+      <select id="mode"><option value="online">Buscar rival</option><option value="bot">Contra la IA</option><option value="private-create">Crear sala privada</option><option value="private-join">Unirme con código</option></select>
       <div id="bot-level-field" hidden>
         <label for="bot-level">Nivel del rival IA</label>
         <select id="bot-level"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select>
         <p class="note">La IA simula tiempos de respuesta y aciertos; funciona sin servicios de pago.</p>
       </div>
+      <div id="private-code-field" hidden>
+        <label for="private-code">Código de sala</label>
+        <input id="private-code" type="text" maxlength="6" minlength="6" autocapitalize="characters" autocomplete="off" placeholder="Ejemplo: ABC234">
+      </div>
       <button class="entry-button" type="submit" disabled>Entrar</button>
     </form>
     <p id="message" role="status" aria-live="polite">Conectando con el servidor…</p>
+    <section id="room-info" hidden aria-labelledby="room-title">
+      <h2 id="room-title">Sala privada</h2>
+      <p>Comparte este código con tu rival: <strong id="room-code"></strong></p>
+      <button id="copy-room-code" type="button">Copiar código</button>
+      <p id="copy-room-message" role="status" aria-live="polite"></p>
+    </section>
     <section id="character-select" hidden aria-labelledby="character-title">
       <h2 id="character-title">Elige tu personaje</h2>
       <p>Tu especialidad añade 2 puntos de daño a los aciertos de su categoría.</p>
