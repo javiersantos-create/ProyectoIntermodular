@@ -108,6 +108,22 @@ test('nombres equivalentes en Unicode no se duplican en la misma sala', async (t
   assert.equal((await join(b, 'María')).ok, true);
 });
 
+test('se rechazan caracteres de control o formato invisibles en los nombres', async (t) => {
+  const server = createTestGameServer();
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const a = client(`http://127.0.0.1:${address.port}`);
+  t.after(() => { a.disconnect(); server.io.close(); });
+  await new Promise<void>((resolve, reject) => { a.once('connect', resolve); a.once('connect_error', reject); });
+  const join = (name: string): Promise<{ok: boolean; error?: string}> => new Promise(resolve => a.emit('join', name, resolve));
+  for (const invalid of ['Ja\u200bvier', 'Javier\n', 'Ja\u202evier']) {
+    const result = await join(invalid);
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? '', /caracteres no permitidos/i);
+  }
+  assert.equal((await join('Javier')).ok, true);
+});
+
 test('cada sala limita a dos jugadores y valida nombres', async (t) => {
   const server = createTestGameServer({ reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));

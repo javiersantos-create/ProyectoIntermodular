@@ -288,6 +288,7 @@ export function createGameServer(options: Config = {}) {
       if (!request || typeof request !== 'object') return ack({ ok: false, error: 'Escribe un nombre válido.' });
       const { name: proposedName, mode = 'online', botLevel = 'normal' } = request as { name?: unknown; mode?: unknown; botLevel?: unknown };
       if (typeof proposedName !== 'string') return ack({ ok: false, error: 'Escribe un nombre válido.' });
+      if (/[\p{Cc}\p{Cf}]/u.test(proposedName)) return ack({ ok: false, error: 'El nombre contiene caracteres no permitidos.' });
       if (mode !== 'online' && mode !== 'bot') return ack({ ok: false, error: 'Selecciona un modo válido.' });
       if (mode === 'bot' && !isBotLevel(botLevel)) return ack({ ok: false, error: 'Selecciona un nivel de IA válido.' });
       const name = proposedName.normalize('NFC').trim().replace(/\s+/g, ' ');
