@@ -1,4 +1,4 @@
-const socket = io();
+const socket = io({ autoConnect: false });
 const form = document.querySelector('#join-form');
 const accountPanel = document.querySelector('#account-panel');
 const accountForm = document.querySelector('#account-form');
@@ -66,6 +66,11 @@ let characters = [];
 const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
 let account = null;
+let guestTrialAvailable = null;
+
+function showGuestTrial() {
+  if (!account && guestTrialAvailable !== null) accountMessage.textContent = guestTrialAvailable ? 'Puedes iniciar una partida de prueba como invitado.' : 'Ya has iniciado tu partida de prueba. Inicia sesión o crea una cuenta para volver a jugar.';
+}
 
 function showAccount(user) {
   account = user; accountForm.hidden = !!user; accountCurrent.hidden = !user;
@@ -73,7 +78,7 @@ function showAccount(user) {
   nameInput.readOnly = !!user; nameInput.value = user ? `@${user.username}` : '';
 }
 async function loadAccount() {
-  try { const response = await fetch('/api/auth/me', { cache: 'no-store' }); if (!response.ok) throw new Error(); showAccount((await response.json()).user); return true; }
+  try { const response = await fetch('/api/auth/me', { cache: 'no-store' }); if (!response.ok) throw new Error(); const state = await response.json(); guestTrialAvailable = state.guestTrialAvailable; showAccount(state.user); showGuestTrial(); return true; }
   catch { accountMessage.textContent = 'No se pudo comprobar la sesión. Recarga la página.'; return false; }
 }
 accountForm.querySelectorAll('button').forEach(button => { button.disabled = true; });
@@ -99,7 +104,8 @@ accountLogout.addEventListener('click', async () => {
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     if (!response.ok) throw new Error();
-    showAccount(null); accountMessage.textContent = 'Sesión cerrada.'; socket.disconnect().connect();
+    if (!await loadAccount()) throw new Error();
+    socket.disconnect().connect();
   } catch { accountMessage.textContent = 'No se pudo cerrar la sesión.'; }
   finally { accountLogout.disabled = false; if (socket.connected) button.disabled = false; }
 });
@@ -213,7 +219,7 @@ socket.on('match:started', (match) => {
   document.body.classList.add('in-combat');
   botOffer.hidden = true; lobbyControls.hidden = true;
   gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
-  characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; matchSummary.hidden = true; summaryPlayers.replaceChildren(); acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
+  characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; matchSummary.hidden = true; summaryPlayers.replaceChildren(); acceptRematch.hidden = false; acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
   const update = () => {
@@ -278,6 +284,12 @@ socket.on('match:finished', (match) => {
   }
   matchSummary.hidden = false;
   rematch.hidden = false; acceptRematch.disabled = false;
+  if (match.rematchAllowed === false) {
+    if (!account) { guestTrialAvailable = false; showGuestTrial(); }
+    acceptRematch.hidden = true;
+    rematchMessage.textContent = 'La partida de prueba ha terminado. Para jugar otra, el invitado debe iniciar sesión o crear una cuenta.';
+    rematchTimer.textContent = ''; clearInterval(rematchInterval); return;
+  }
   rematchMessage.textContent = `¿Quieres revancha? Hay ${Math.ceil(match.rematchMs / 1000)} segundos para que ambos acepten.`;
   clearInterval(rematchInterval);
   const rematchEnd = performance.now() + match.rematchMs;
@@ -367,3 +379,4 @@ socket.on('players', (players) => {
   });
   if (myId && characterSelect.hidden && combat.hidden) message.textContent = players.length === 2 ? 'Esperando la elección del rival…' : 'Esperando a otro jugador…';
 });
+accountReady.then(ready => { if (ready) socket.connect(); });
