@@ -225,7 +225,9 @@ socket.on('match:finished', (match) => {
     const card = document.createElement('article'); card.className = 'summary-card';
     const name = document.createElement('h3'); name.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''}`;
     const details = document.createElement('p');
-    details.textContent = `Aciertos: ${stats.correct} · Fallos: ${stats.incorrect} · Tiempo agotado: ${stats.timeout} · Mejor racha: ${stats.bestStreak} · Daño causado: ${stats.damageDealt}`;
+    const total = stats.correct + stats.incorrect + stats.timeout;
+    const accuracy = total ? `${Math.round(stats.correct * 100 / total)} %` : 'Sin respuestas';
+    details.textContent = `Aciertos: ${stats.correct} · Fallos: ${stats.incorrect} · Tiempo agotado: ${stats.timeout} · Precisión: ${accuracy} · Mejor racha: ${stats.bestStreak} · Daño causado: ${stats.damageDealt}`;
     card.append(name, details); summaryPlayers.appendChild(card);
   }
   matchSummary.hidden = false;
