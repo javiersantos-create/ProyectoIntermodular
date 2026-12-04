@@ -124,6 +124,29 @@ test('se rechazan caracteres de control o formato invisibles en los nombres', as
   assert.equal((await join('Javier')).ok, true);
 });
 
+test('una respuesta duplicada o con identificador ajeno no causa daño adicional', async (t) => {
+  const server = createTestGameServer({ feedbackMs: 2000, questionMs: 5000 });
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
+  t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
+  await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
+  await joinAndSelect(a, 'Javier');
+  const question = new Promise<{token: string; text: string}>((resolve) => a.once('quiz:question', resolve));
+  const rival = await joinAndSelect(b, 'ChatGPT');
+  const q = await question, index = questions.find(item => item.text === q.text)!.correctIndex;
+  let healthEvents = 0, resultEvents = 0;
+  a.on('match:health', () => healthEvents++); a.on('quiz:result', () => resultEvents++);
+  const hit = new Promise<{players: Array<{id: string; health: number}>; damage: number}>((resolve) => a.once('match:health', resolve));
+  a.emit('quiz:answer', { token: 'no-es-la-pregunta', index });
+  a.emit('quiz:answer', { token: q.token, index });
+  a.emit('quiz:answer', { token: q.token, index });
+  const event = await hit;
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(healthEvents, 1); assert.equal(resultEvents, 1);
+  assert.equal(event.players.find(player => player.id === rival.id)?.health, 100 - event.damage);
+});
+
 test('cada sala limita a dos jugadores y valida nombres', async (t) => {
   const server = createTestGameServer({ reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
