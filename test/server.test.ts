@@ -93,6 +93,21 @@ async function joinAndSelect(s: Socket, name: string): Promise<{ok: boolean; id:
   return result;
 }
 
+test('nombres equivalentes en Unicode no se duplican en la misma sala', async (t) => {
+  const server = createTestGameServer();
+  await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
+  t.after(() => { a.disconnect(); b.disconnect(); server.io.close(); });
+  await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
+  const join = (socket: Socket, name: string): Promise<{ok: boolean; error?: string}> => new Promise(resolve => socket.emit('join', name, resolve));
+  assert.equal((await join(a, 'José')).ok, true);
+  const duplicate = await join(b, ' JOSE\u0301 ');
+  assert.equal(duplicate.ok, false);
+  assert.match(duplicate.error ?? '', /nombre.*uso/i);
+  assert.equal((await join(b, 'María')).ok, true);
+});
+
 test('cada sala limita a dos jugadores y valida nombres', async (t) => {
   const server = createTestGameServer({ reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));

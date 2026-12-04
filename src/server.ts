@@ -290,7 +290,7 @@ export function createGameServer(options: Config = {}) {
       if (typeof proposedName !== 'string') return ack({ ok: false, error: 'Escribe un nombre válido.' });
       if (mode !== 'online' && mode !== 'bot') return ack({ ok: false, error: 'Selecciona un modo válido.' });
       if (mode === 'bot' && !isBotLevel(botLevel)) return ack({ ok: false, error: 'Selecciona un nivel de IA válido.' });
-      const name = proposedName.trim().replace(/\s+/g, ' ');
+      const name = proposedName.normalize('NFC').trim().replace(/\s+/g, ' ');
       if (name.length < 2 || name.length > 20 || /[\u0000-\u001f\u007f]/.test(name)) return ack({ ok: false, error: 'El nombre debe tener entre 2 y 20 caracteres.' });
       if (players.size >= 2 || phase !== 'waiting' || (mode === 'bot' && players.size !== 0)) return ack({ ok: false, error: 'La sala está ocupada. Inténtalo cuando termine la partida.' });
       if ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return ack({ ok: false, error: 'Ese nombre ya está en uso.' });
