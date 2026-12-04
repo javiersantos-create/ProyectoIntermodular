@@ -3,16 +3,19 @@ import express from 'express';
 import { AccountStore } from './accounts';
 
 const COOKIE = 'trivia_session';
-export function readSessionCookie(header: string | undefined): string | null {
+const GUEST_COOKIE = 'trivia_guest';
+function readCookie(header: string | undefined, name: string): string | null {
   if (!header) return null;
-  const pair = header.split(';').map(part => part.trim()).find(part => part.startsWith(`${COOKIE}=`));
-  const token = pair?.slice(COOKIE.length + 1);
+  const pair = header.split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`));
+  const token = pair?.slice(name.length + 1);
   return token && /^[0-9a-f]{64}$/.test(token) ? token : null;
 }
+export const readSessionCookie = (header: string | undefined) => readCookie(header, COOKIE);
+export const readGuestCookie = (header: string | undefined) => readCookie(header, GUEST_COOKIE);
 function setCookie(req: Request, res: Response, token: string, maxAge: number) {
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/', maxAge });
 }
-export function installAuth(app: Express, accounts: AccountStore) {
+export function installAuth(app: Express, accounts: AccountStore, guestTrial = false) {
   const attempts = new Map<string, { count: number; reset: number }>();
   app.use('/api/auth', express.json({ limit: '8kb' }));
   app.use('/api/auth', (req, res, next) => {
@@ -32,7 +35,15 @@ export function installAuth(app: Express, accounts: AccountStore) {
     if (entry.count > 20) { res.status(429).json({ error: 'Demasiados intentos. Prueba más tarde.' }); return true; }
     return false;
   };
-  app.get('/api/auth/me', (req, res) => res.json({ user: accounts.session(readSessionCookie(req.headers.cookie)) }));
+  app.get('/api/auth/me', (req, res) => {
+    const user = accounts.session(readSessionCookie(req.headers.cookie));
+    let guest = readGuestCookie(req.headers.cookie);
+    if (guestTrial && !user && !accounts.guestTrialKnown(guest)) {
+      guest = accounts.createGuestTrial();
+      res.cookie(GUEST_COOKIE, guest, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/', maxAge: 365 * 24 * 60 * 60 * 1000 });
+    }
+    res.json({ user, guestTrialAvailable: guestTrial && !user ? accounts.guestTrialAvailable(guest) : null });
+  });
   app.post('/api/auth/register', async (req, res) => {
     if (limit(req, res)) return;
     try {
