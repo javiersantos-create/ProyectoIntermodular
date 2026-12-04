@@ -22,7 +22,8 @@ export class AccountStore {
     this.db = new DatabaseSync(filename);
     this.db.exec(`PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS guest_trials (token_hash TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL);`);
   }
   isReserved(name: unknown): boolean {
     const username = canonicalUsername(name);
@@ -60,5 +61,31 @@ export class AccountStore {
     return row ? { id: String(row.id), username: String(row.username) } : null;
   }
   revoke(token: unknown): void { if (typeof token === 'string' && /^[0-9a-f]{64}$/.test(token)) this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(digest(token)); }
+  createGuestTrial(): string {
+    const token = randomBytes(32).toString('hex');
+    this.db.prepare('DELETE FROM guest_trials WHERE expires_at <= ?').run(Date.now());
+    this.db.prepare('INSERT INTO guest_trials (token_hash, expires_at) VALUES (?, ?)').run(digest(token), Date.now() + 365 * 24 * 60 * 60 * 1000);
+    return token;
+  }
+  guestTrialAvailable(token: unknown): boolean {
+    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return false;
+    return !!this.db.prepare('SELECT token_hash FROM guest_trials WHERE token_hash = ? AND used = 0 AND expires_at > ?').get(digest(token), Date.now());
+  }
+  guestTrialKnown(token: unknown): boolean {
+    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return false;
+    return !!this.db.prepare('SELECT token_hash FROM guest_trials WHERE token_hash = ? AND expires_at > ?').get(digest(token), Date.now());
+  }
+  consumeGuestTrials(tokens: string[]): boolean {
+    if (new Set(tokens).size !== tokens.length) return false;
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const token of tokens) {
+        if (!/^[0-9a-f]{64}$/.test(token) || Number(this.db.prepare('UPDATE guest_trials SET used = 1 WHERE token_hash = ? AND used = 0 AND expires_at > ?').run(digest(token), Date.now()).changes) !== 1) {
+          this.db.exec('ROLLBACK'); return false;
+        }
+      }
+      this.db.exec('COMMIT'); return true;
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
   close(): void { this.db.close(); }
 }
