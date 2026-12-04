@@ -33,6 +33,8 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 @keyframes ultimate-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 5px #ffe28a, 0 0 35px #db73ff; } }
 @media (prefers-reduced-motion: reduce) { .arena.fogged .fighters { filter: none; opacity: .65; } .arena.ultimate-hit { animation: none; outline: 3px solid #ffe28a; } }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
+#question-progress { height: .55rem; }
+#question-progress.urgent { accent-color: #ff8678; }
 .match-result { font-size: 1.2rem; font-weight: 700; color: #fff0a5; }
 .summary-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
 .summary-card { padding: .8rem 1rem; border: 1px solid #536781; border-radius: 8px; background: #27354c; }

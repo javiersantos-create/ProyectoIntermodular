@@ -24,6 +24,7 @@ const quiz = document.querySelector('#quiz');
 const title = document.querySelector('#question-title');
 const category = document.querySelector('#category');
 const timerText = document.querySelector('#timer');
+const questionProgress = document.querySelector('#question-progress');
 const answers = document.querySelector('#answers');
 const resultText = document.querySelector('#result');
 let interval;
@@ -252,7 +253,12 @@ socket.on('quiz:question', (question) => {
   title.textContent = question.text; category.textContent = `${question.category} · Nivel ${question.difficulty}/5`; resultText.textContent = '';
   answers.replaceChildren();
   const end = performance.now() + question.durationMs;
-  const update = () => { timerText.textContent = `Tiempo: ${Math.max(0, Math.ceil((end - performance.now()) / 1000))} s`; };
+  const update = () => {
+    const remaining = Math.max(0, end - performance.now());
+    timerText.textContent = `Tiempo: ${Math.ceil(remaining / 1000)} s`;
+    questionProgress.value = Math.min(100, 100 * remaining / question.durationMs);
+    questionProgress.classList.toggle('urgent', remaining <= 3000);
+  };
   update(); interval = setInterval(update, 100);
   question.options.forEach((text, index) => {
     const option = document.createElement('button'); option.type = 'button'; option.textContent = `${index + 1}. ${text}`;
@@ -271,7 +277,7 @@ document.addEventListener('keydown', (event) => {
   if (option && !option.disabled) { event.preventDefault(); option.click(); }
 });
 socket.on('quiz:result', (result) => {
-  clearInterval(interval); timerText.textContent = '';
+  clearInterval(interval); timerText.textContent = ''; questionProgress.value = 0; questionProgress.classList.remove('urgent');
   answers.querySelectorAll('button').forEach((button) => { button.disabled = true; });
   resultText.textContent = result.outcome === 'correct' ? '¡Correcto!' : `${result.outcome === 'timeout' ? 'Tiempo agotado.' : 'Incorrecto.'} Respuesta: ${result.correctAnswer}.`;
 });
