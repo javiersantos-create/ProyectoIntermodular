@@ -255,13 +255,20 @@ socket.on('quiz:question', (question) => {
   const update = () => { timerText.textContent = `Tiempo: ${Math.max(0, Math.ceil((end - performance.now()) / 1000))} s`; };
   update(); interval = setInterval(update, 100);
   question.options.forEach((text, index) => {
-    const option = document.createElement('button'); option.type = 'button'; option.textContent = text;
+    const option = document.createElement('button'); option.type = 'button'; option.textContent = `${index + 1}. ${text}`;
     option.addEventListener('click', () => {
       answers.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       socket.emit('quiz:answer', { token: question.token, index });
     });
     answers.appendChild(option);
   });
+});
+document.addEventListener('keydown', (event) => {
+  if (!gameActive || quiz.hidden || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  if (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target.tagName))) return;
+  if (!/^[1-4]$/.test(event.key)) return;
+  const option = answers.querySelectorAll('button')[Number(event.key) - 1];
+  if (option && !option.disabled) { event.preventDefault(); option.click(); }
 });
 socket.on('quiz:result', (result) => {
   clearInterval(interval); timerText.textContent = '';

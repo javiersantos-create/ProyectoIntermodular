@@ -16,6 +16,7 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .note { font-size: .9rem; } :focus-visible { outline: 3px solid #f6d66d; outline-offset: 3px; }
 .answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .answers button { min-height: 3rem; text-align: left; }
+@media (hover: none) { .keyboard-hint { display: none; } }
 .health-row label { margin: .8rem 0 .2rem; font-size: .9rem; }
 .characters { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: .65rem; }
 .characters button { padding: .4rem; text-align: center; background: #273f51; color: white; border: 1px solid #7294aa; }
