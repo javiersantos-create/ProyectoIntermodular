@@ -8,8 +8,16 @@ import { questions, Question } from './questions';
 import { characters } from './characters';
 
 type Powerup = 'shield' | 'lifesteal' | 'fog';
-type Player = { id: string; name: string; secret: string; socketId: string | null; health: number; characterId: string | null; streak: number; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
-type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
+type BotLevel = 'easy' | 'normal' | 'hard';
+type Player = { id: string; name: string; secret: string; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
+type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
+
+const botLevels: Record<BotLevel, { label: string; accuracy: number; minDelay: number; maxDelay: number }> = {
+  easy: { label: 'Fácil', accuracy: 45, minDelay: 5500, maxDelay: 8000 },
+  normal: { label: 'Normal', accuracy: 65, minDelay: 3500, maxDelay: 6500 },
+  hard: { label: 'Difícil', accuracy: 82, minDelay: 2200, maxDelay: 4500 },
+};
+const isBotLevel = (value: unknown): value is BotLevel => value === 'easy' || value === 'normal' || value === 'hard';
 
 function drawPowerups(): Powerup[] {
   const pool: Powerup[] = ['shield', 'lifesteal', 'fog'];
@@ -31,19 +39,23 @@ export function createGameServer(options: Config = {}) {
   const questionMs = options.questionMs ?? 10_000, feedbackMs = options.feedbackMs ?? 1_500;
   const matchMs = options.matchMs ?? 180_000, damage = options.damage ?? 10;
   const reconnectMs = options.reconnectMs ?? 10_000, rematchMs = options.rematchMs ?? 15_000;
+  const offerMs = options.offerMs ?? 20_000;
   const players = new Map<string, Player>();
   const rounds = new Map<string, { token: string; question: Question; correctIndex: number; deadline: number; timer: ReturnType<typeof setTimeout> }>();
   const scheduled = new Map<string, ReturnType<typeof setTimeout>>();
+  const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const positions = new Map<string, number>();
   const votes = new Set<string>();
   let phase: 'waiting' | 'playing' | 'finished' = 'waiting';
   let stageUrl: string | null = null;
   let matchDeadline = 0, generation = 0;
+  let offerDeadline = 0, offerTimer: ReturnType<typeof setTimeout> | undefined;
   let matchTimer: ReturnType<typeof setTimeout> | undefined, rematchTimer: ReturnType<typeof setTimeout> | undefined;
   app.use(express.static(path.resolve(process.cwd(), 'public')));
   app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
   app.get('/api/characters', (_req, res) => res.json(characters));
-  const publicPlayers = () => [...players.values()].map(({ id, name, health, socketId, characterId, streak }) => ({ id, name, health, characterId, streak, connected: socketId !== null }));
+  const isConnected = (player: Player) => player.botLevel !== null || player.socketId !== null;
+  const publicPlayers = () => [...players.values()].map((p) => ({ id: p.id, name: p.name, health: p.health, characterId: p.characterId, streak: p.streak, connected: isConnected(p), isBot: p.botLevel !== null }));
   const publishPlayers = () => io.emit('players', publicPlayers());
   const broadcast = (event: string, data?: unknown) => { for (const p of players.values()) if (p.socketId) io.to(p.socketId).emit(event, data); };
   const send = (id: string, event: string, data?: unknown) => { const socketId = players.get(id)?.socketId; if (socketId) io.to(socketId).emit(event, data); };
@@ -57,9 +69,30 @@ export function createGameServer(options: Config = {}) {
     ultimateUsed: p.ultimateUsed,
   });
   const findSocket = (socketId: string) => [...players.values()].find((p) => p.socketId === socketId);
-  const clearQuestions = () => { generation++; for (const r of rounds.values()) clearTimeout(r.timer); for (const t of scheduled.values()) clearTimeout(t); rounds.clear(); scheduled.clear(); };
+  const clearQuestions = () => { generation++; for (const r of rounds.values()) clearTimeout(r.timer); for (const t of scheduled.values()) clearTimeout(t); for (const t of botTimers.values()) clearTimeout(t); rounds.clear(); scheduled.clear(); botTimers.clear(); };
+  const cancelOffer = () => { clearTimeout(offerTimer); offerTimer = undefined; offerDeadline = 0; broadcast('match:offer-cancelled'); };
+  const scheduleOffer = () => {
+    cancelOffer();
+    const human = [...players.values()].find((p) => p.botLevel === null);
+    if (phase !== 'waiting' || players.size !== 1 || !human?.socketId || !human.characterId) return;
+    offerDeadline = performance.now() + offerMs;
+    offerTimer = setTimeout(() => { if (phase === 'waiting' && players.size === 1 && human.socketId) send(human.id, 'match:offer-bot'); }, offerMs);
+  };
+  const createPlayer = (name: string, socketId: string | null, botLevel: BotLevel | null): Player => ({
+    id: randomUUID(), name, secret: botLevel ? '' : randomBytes(32).toString('hex'), socketId, botLevel,
+    health: 100, characterId: botLevel ? characters[randomInt(characters.length)].id : null, streak: 0,
+    difficulty: 1, categoryOrder: [], lastQuestionId: null, inventory: [], shield: false, lifesteal: false,
+    fogUntil: 0, completed: new Set(), specialtyCorrect: 0, ultimateUsed: false,
+  });
+  const addBot = (level: BotLevel) => {
+    const base = `Rival IA · ${botLevels[level].label}`;
+    let name = base, suffix = 2;
+    while ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) name = `${base} ${suffix++}`;
+    const bot = createPlayer(name, null, level);
+    players.set(bot.id, bot); cancelOffer(); return bot;
+  };
   const closeSession = (reason: string) => {
-    clearQuestions(); clearTimeout(matchTimer); clearTimeout(rematchTimer);
+    clearQuestions(); clearTimeout(matchTimer); clearTimeout(rematchTimer); cancelOffer();
     for (const p of players.values()) clearTimeout(p.reconnectTimer);
     broadcast('session:closed', { reason });
     players.clear(); positions.clear(); votes.clear(); phase = 'waiting'; publishPlayers();
@@ -71,13 +104,16 @@ export function createGameServer(options: Config = {}) {
     clearTimeout(matchTimer); clearQuestions();
     for (const p of players.values()) { clearTimeout(p.reconnectTimer); p.reconnectTimer = undefined; }
     phase = 'finished'; votes.clear();
+    const bot = [...players.values()].find((player) => player.botLevel !== null);
+    if (bot) votes.add(bot.id);
     broadcast('match:finished', { reason, winnerId, players: score, rematchMs });
+    if (bot) broadcast('rematch:status', { accepted: [...votes] });
     rematchTimer = setTimeout(() => closeSession('El tiempo para la revancha terminó. Vuelve al menú.'), rematchMs);
   };
   const sendQuestion = (id: string, session: number) => {
-    if (phase !== 'playing' || generation !== session || [...players.values()].some((p) => !p.socketId)) return;
+    if (phase !== 'playing' || generation !== session || [...players.values()].some((p) => !isConnected(p))) return;
     if (performance.now() >= matchDeadline) return finishMatch('time');
-    const player = players.get(id); if (!player?.socketId) return;
+    const player = players.get(id); if (!player || !isConnected(player)) return;
     const index = positions.get(id) ?? 0;
     const specialty = characters.find((c) => c.id === player.characterId)!.category;
     const inFinalStage = player.completed.size === 7 && player.specialtyCorrect < 2;
@@ -95,10 +131,22 @@ export function createGameServer(options: Config = {}) {
     const timer = setTimeout(() => finishQuestion(id, token, null), questionMs);
     rounds.set(id, { token, question, correctIndex, deadline, timer });
     send(id, 'quiz:question', { token, text: question.text, category: question.category, difficulty: question.difficulty, options: answers, durationMs: questionMs });
+    if (player.botLevel) {
+      considerBotPowerup(player);
+      const profile = botLevels[player.botLevel];
+      const delay = options.botDelayMs ?? randomInt(profile.minDelay, profile.maxDelay + 1);
+      const actualDelay = Math.max(1, Math.min(delay, questionMs - 1));
+      botTimers.set(id, setTimeout(() => {
+        botTimers.delete(id);
+        const accuracy = options.botAccuracy ?? profile.accuracy;
+        const answer = randomInt(100) < accuracy ? correctIndex : (correctIndex + 1 + randomInt(3)) % 4;
+        finishQuestion(id, token, answer);
+      }, actualDelay));
+    }
   };
   const startMatch = () => {
-    if (players.size !== 2 || [...players.values()].some((p) => !p.socketId || !p.characterId)) return;
-    clearTimeout(rematchTimer); clearQuestions(); positions.clear(); votes.clear();
+    if (players.size !== 2 || [...players.values()].some((p) => !isConnected(p) || !p.characterId)) return;
+    clearTimeout(rematchTimer); cancelOffer(); clearQuestions(); positions.clear(); votes.clear();
     const categoryNames = [...new Set(questions.map((question) => question.category))];
     let firstCategory: string | undefined;
     for (const p of players.values()) {
@@ -124,7 +172,7 @@ export function createGameServer(options: Config = {}) {
     const round = rounds.get(id);
     if (phase !== 'playing' || !round || round.token !== token) return;
     if (performance.now() >= matchDeadline) return finishMatch('time');
-    clearTimeout(round.timer); rounds.delete(id);
+    clearTimeout(round.timer); clearTimeout(botTimers.get(id)); botTimers.delete(id); rounds.delete(id);
     const timedOut = answer === null || performance.now() >= round.deadline;
     const correct = !timedOut && answer === round.correctIndex;
     const attacker = players.get(id);
@@ -154,20 +202,66 @@ export function createGameServer(options: Config = {}) {
         if (opponent.health === 0) return finishMatch('ko');
       }
     } else { broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: 0, specialist: false, healing: 0 }); sendPrivate(attacker); }
+    if (attacker.botLevel && attacker.completed.size === 7 && attacker.specialtyCorrect === 2 && !attacker.ultimateUsed) {
+      useUltimate(attacker);
+      if (phase !== 'playing') return;
+    }
     const session = generation;
     scheduled.set(id, setTimeout(() => { scheduled.delete(id); sendQuestion(id, session); }, feedbackMs));
+  };
+  const canAct = () => phase === 'playing' && [...players.values()].every(isConnected);
+  const usePowerup = (p: Player, kind: unknown): {ok: boolean; error?: string} => {
+    if (!canAct()) return { ok: false, error: 'No puedes usar comodines ahora.' };
+    if (performance.now() >= matchDeadline) { finishMatch('time'); return { ok: false, error: 'El combate ha terminado.' }; }
+    if (kind !== 'shield' && kind !== 'lifesteal' && kind !== 'fog') return { ok: false, error: 'Comodín desconocido.' };
+    const index = p.inventory.indexOf(kind);
+    if (index < 0) return { ok: false, error: 'No dispones de este comodín.' };
+    const opponent = [...players.values()].find((item) => item.id !== p.id)!;
+    p.inventory.splice(index, 1);
+    if (kind === 'shield') p.shield = true;
+    if (kind === 'lifesteal') p.lifesteal = true;
+    if (kind === 'fog') { opponent.fogUntil = performance.now() + 2000; sendPrivate(opponent); }
+    sendPrivate(p); broadcast('game:effect', { playerId: p.id, kind });
+    return { ok: true };
+  };
+  const useUltimate = (p: Player): {ok: boolean; error?: string} => {
+    if (!canAct()) return { ok: false, error: 'No puedes usar el especial ahora.' };
+    if (performance.now() >= matchDeadline) { finishMatch('time'); return { ok: false, error: 'El combate ha terminado.' }; }
+    if (p.ultimateUsed || p.completed.size !== 7 || p.specialtyCorrect !== 2) return { ok: false, error: 'El especial aún no está listo.' };
+    const opponent = [...players.values()].find((item) => item.id !== p.id)!;
+    p.ultimateUsed = true;
+    const blocked = opponent.shield; opponent.shield = false;
+    const attackDamage = blocked ? 0 : 25;
+    opponent.health = Math.max(0, opponent.health - attackDamage);
+    sendPrivate(p); sendPrivate(opponent);
+    broadcast('match:health', { players: publicPlayers(), attackerId: p.id, damage: attackDamage, specialist: false, healing: 0, blocked, ultimate: true });
+    if (opponent.health === 0) finishMatch('ko');
+    return { ok: true };
+  };
+  const considerBotPowerup = (bot: Player) => {
+    if (!canAct()) return;
+    if (bot.inventory.includes('shield') && !bot.shield) usePowerup(bot, 'shield');
+    else if (bot.inventory.includes('lifesteal') && bot.health <= 90 && !bot.lifesteal) usePowerup(bot, 'lifesteal');
+    else if (bot.inventory.includes('fog') && randomInt(4) === 0) usePowerup(bot, 'fog');
   };
   io.on('connection', (socket) => {
     socket.on('join', (rawName: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       if (findSocket(socket.id)) return ack({ ok: false, error: 'Ya estás en la sala.' });
-      if (typeof rawName !== 'string') return ack({ ok: false, error: 'Escribe un nombre válido.' });
-      const name = rawName.trim().replace(/\s+/g, ' ');
+      const request = typeof rawName === 'string' ? { name: rawName, mode: 'online', botLevel: 'normal' } : rawName;
+      if (!request || typeof request !== 'object') return ack({ ok: false, error: 'Escribe un nombre válido.' });
+      const { name: proposedName, mode = 'online', botLevel = 'normal' } = request as { name?: unknown; mode?: unknown; botLevel?: unknown };
+      if (typeof proposedName !== 'string') return ack({ ok: false, error: 'Escribe un nombre válido.' });
+      if (mode !== 'online' && mode !== 'bot') return ack({ ok: false, error: 'Selecciona un modo válido.' });
+      if (mode === 'bot' && !isBotLevel(botLevel)) return ack({ ok: false, error: 'Selecciona un nivel de IA válido.' });
+      const name = proposedName.trim().replace(/\s+/g, ' ');
       if (name.length < 2 || name.length > 20 || /[\u0000-\u001f\u007f]/.test(name)) return ack({ ok: false, error: 'El nombre debe tener entre 2 y 20 caracteres.' });
-      if (players.size >= 2 || phase !== 'waiting') return ack({ ok: false, error: 'La sala está completa.' });
+      if (players.size >= 2 || phase !== 'waiting' || (mode === 'bot' && players.size !== 0)) return ack({ ok: false, error: 'La sala está ocupada. Inténtalo cuando termine la partida.' });
       if ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return ack({ ok: false, error: 'Ese nombre ya está en uso.' });
-      const player: Player = { id: randomUUID(), name, secret: randomBytes(32).toString('hex'), socketId: socket.id, health: 100, characterId: null, streak: 0, difficulty: 1, categoryOrder: [], lastQuestionId: null, inventory: [], shield: false, lifesteal: false, fogUntil: 0, completed: new Set(), specialtyCorrect: 0, ultimateUsed: false };
-      players.set(player.id, player); ack({ ok: true, id: player.id, secret: player.secret }); publishPlayers();
+      const player = createPlayer(name, socket.id, null);
+      players.set(player.id, player);
+      if (mode === 'bot' && isBotLevel(botLevel)) addBot(botLevel); else if (players.size === 2) cancelOffer();
+      ack({ ok: true, id: player.id, secret: player.secret }); publishPlayers();
     });
     socket.on('character:select', (characterId: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
@@ -176,15 +270,31 @@ export function createGameServer(options: Config = {}) {
       if (typeof characterId !== 'string' || !characters.some((character) => character.id === characterId)) return ack({ ok: false, error: 'Selecciona un personaje válido.' });
       p.characterId = characterId; ack({ ok: true }); publishPlayers();
       if (players.size === 2 && [...players.values()].every((player) => player.characterId)) startMatch();
+      else scheduleOffer();
+    });
+    socket.on('lobby:leave', (ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      const player = findSocket(socket.id);
+      if (!player || phase !== 'waiting') return ack({ ok: false, error: 'La partida ya ha comenzado.' });
+      players.delete(player.id);
+      for (const bot of [...players.values()].filter((item) => item.botLevel !== null)) players.delete(bot.id);
+      ack({ ok: true }); publishPlayers(); scheduleOffer();
+    });
+    socket.on('bot:offer:accept', (level: unknown, ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      const player = findSocket(socket.id);
+      if (!player || phase !== 'waiting' || players.size !== 1 || !player.characterId || !offerDeadline || performance.now() < offerDeadline) return ack({ ok: false, error: 'La opción de IA aún no está disponible.' });
+      if (!isBotLevel(level)) return ack({ ok: false, error: 'Selecciona un nivel de IA válido.' });
+      addBot(level); ack({ ok: true }); publishPlayers(); startMatch();
     });
     socket.on('session:resume', (secret: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       if (typeof secret !== 'string' || findSocket(socket.id)) return ack({ ok: false });
-      const p = [...players.values()].find((item) => item.secret === secret);
+      const p = [...players.values()].find((item) => item.botLevel === null && item.secret === secret);
       if (!p || p.socketId || phase !== 'playing' || !p.reconnectDeadline || performance.now() >= p.reconnectDeadline || performance.now() >= matchDeadline) return ack({ ok: false });
       clearTimeout(p.reconnectTimer); p.reconnectTimer = undefined; p.reconnectDeadline = undefined; p.socketId = socket.id;
       ack({ ok: true, id: p.id }); publishPlayers();
-      if ([...players.values()].every((item) => item.socketId)) {
+      if ([...players.values()].every(isConnected)) {
         broadcast('match:resumed', { durationMs: Math.max(0, matchDeadline - performance.now()), players: publicPlayers(), stageUrl });
         for (const player of players.values()) sendPrivate(player);
         for (const id of players.keys()) sendQuestion(id, generation);
@@ -199,53 +309,38 @@ export function createGameServer(options: Config = {}) {
     socket.on('powerup:use', (kind: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       const p = findSocket(socket.id);
-      if (!p || phase !== 'playing' || [...players.values()].some((item) => !item.socketId)) return ack({ ok: false, error: 'No puedes usar comodines ahora.' });
-      if (performance.now() >= matchDeadline) { finishMatch('time'); return ack({ ok: false, error: 'El combate ha terminado.' }); }
-      if (kind !== 'shield' && kind !== 'lifesteal' && kind !== 'fog') return ack({ ok: false, error: 'Comodín desconocido.' });
-      const index = p.inventory.indexOf(kind);
-      if (index < 0) return ack({ ok: false, error: 'No dispones de este comodín.' });
-      const opponent = [...players.values()].find((item) => item.id !== p.id)!;
-      p.inventory.splice(index, 1);
-      if (kind === 'shield') p.shield = true;
-      if (kind === 'lifesteal') p.lifesteal = true;
-      if (kind === 'fog') { opponent.fogUntil = performance.now() + 2000; sendPrivate(opponent); }
-      ack({ ok: true }); sendPrivate(p);
-      broadcast('game:effect', { playerId: p.id, kind });
+      if (!p) return ack({ ok: false, error: 'No estás en una partida.' });
+      ack(usePowerup(p, kind));
     });
     socket.on('ultimate:use', (ack: unknown) => {
       if (typeof ack !== 'function') return;
       const p = findSocket(socket.id);
-      if (!p || phase !== 'playing' || [...players.values()].some((item) => !item.socketId)) return ack({ ok: false, error: 'No puedes usar el especial ahora.' });
-      if (performance.now() >= matchDeadline) { finishMatch('time'); return ack({ ok: false, error: 'El combate ha terminado.' }); }
-      if (p.ultimateUsed || p.completed.size !== 7 || p.specialtyCorrect !== 2) return ack({ ok: false, error: 'El especial aún no está listo.' });
-      const opponent = [...players.values()].find((item) => item.id !== p.id)!;
-      p.ultimateUsed = true;
-      const blocked = opponent.shield; opponent.shield = false;
-      const attackDamage = blocked ? 0 : 25;
-      opponent.health = Math.max(0, opponent.health - attackDamage);
-      ack({ ok: true }); sendPrivate(p); sendPrivate(opponent);
-      broadcast('match:health', { players: publicPlayers(), attackerId: p.id, damage: attackDamage, specialist: false, healing: 0, blocked, ultimate: true });
-      if (opponent.health === 0) finishMatch('ko');
+      if (!p) return ack({ ok: false, error: 'No estás en una partida.' });
+      ack(useUltimate(p));
     });
     socket.on('rematch:accept', (ack: unknown) => {
       if (typeof ack !== 'function') return;
       const p = findSocket(socket.id);
       if (!p || phase !== 'finished') return ack({ ok: false });
       votes.add(p.id); ack({ ok: true }); broadcast('rematch:status', { accepted: [...votes] });
-      if (votes.size === 2 && [...players.values()].every((item) => item.socketId)) startMatch();
+      if (votes.size === 2 && [...players.values()].every(isConnected)) startMatch();
     });
     socket.on('rematch:decline', () => { if (phase === 'finished' && findSocket(socket.id)) closeSession('La revancha no ha sido aceptada.'); });
     socket.on('disconnect', () => {
       const p = findSocket(socket.id); if (!p) return;
       p.socketId = null;
-      if (phase === 'waiting') { players.delete(p.id); publishPlayers(); return; }
+      if (phase === 'waiting') {
+        players.delete(p.id);
+        for (const bot of [...players.values()].filter((item) => item.botLevel !== null)) players.delete(bot.id);
+        publishPlayers(); scheduleOffer(); return;
+      }
       if (phase === 'finished') { closeSession('Un jugador ha salido. La revancha se ha cancelado.'); return; }
       clearQuestions(); publishPlayers();
       p.reconnectDeadline = performance.now() + reconnectMs;
       broadcast('match:paused', { message: `${p.name} se ha desconectado. Esperando hasta ${Math.ceil(reconnectMs / 1000)} segundos.` });
       p.reconnectTimer = setTimeout(() => {
         if (phase !== 'playing' || p.socketId) return;
-        const opponent = [...players.values()].find((item) => item.id !== p.id && item.socketId);
+        const opponent = [...players.values()].find((item) => item.id !== p.id && isConnected(item));
         finishMatch('abandon', opponent?.id ?? null);
         if (!opponent) closeSession('Ambos jugadores se han desconectado.');
       }, reconnectMs);

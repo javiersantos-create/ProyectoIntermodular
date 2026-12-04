@@ -15,7 +15,15 @@
     <p>Entra con un nombre para enfrentarte a otro jugador.</p>
     <form id="join-form">
       <label for="name">Nombre de usuario</label>
-      <div class="form-row"><input id="name" name="name" minlength="2" maxlength="20" required autocomplete="nickname" placeholder="Tu nombre"><button type="submit" disabled>Entrar</button></div>
+      <div class="form-row"><input id="name" name="name" minlength="2" maxlength="20" required autocomplete="nickname" placeholder="Tu nombre"></div>
+      <label for="mode">Modo de juego</label>
+      <select id="mode"><option value="online">Contra otra persona</option><option value="bot">Contra la IA</option></select>
+      <div id="bot-level-field" hidden>
+        <label for="bot-level">Nivel del rival IA</label>
+        <select id="bot-level"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select>
+        <p class="note">La IA simula tiempos de respuesta y aciertos; funciona sin servicios de pago.</p>
+      </div>
+      <button class="entry-button" type="submit" disabled>Entrar</button>
     </form>
     <p id="message" role="status" aria-live="polite">Conectando con el servidor…</p>
     <section id="character-select" hidden aria-labelledby="character-title">
@@ -23,6 +31,14 @@
       <p>Tu especialidad añade 2 puntos de daño a los aciertos de su categoría.</p>
       <div id="characters" class="characters"></div>
     </section>
+    <section id="bot-offer" hidden aria-labelledby="bot-offer-title">
+      <h2 id="bot-offer-title">¿Quieres jugar mientras esperas?</h2>
+      <p>De momento no se ha conectado otro jugador. Puedes continuar contra la IA.</p>
+      <label for="offer-level">Nivel del rival IA</label>
+      <select id="offer-level"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select>
+      <button id="accept-bot" type="button">Jugar contra IA</button>
+    </section>
+    <div id="lobby-controls" hidden><button id="leave-lobby" type="button">Cancelar búsqueda y volver</button></div>
     <section aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
     <section id="combat" hidden aria-labelledby="combat-title">
       <h2 id="combat-title">Combate <span id="match-timer"></span></h2>

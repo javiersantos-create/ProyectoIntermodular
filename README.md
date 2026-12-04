@@ -2,6 +2,10 @@
 
 Prototipo local de combate de preguntas para dos jugadores. Cada uno elige un nombre distinto y ve «(YO)» junto al suyo.
 
+En el menú puedes elegir «Contra otra persona» o «Contra la IA». El rival simulado funciona en el servidor sin servicios externos y tiene tres niveles: fácil, normal y difícil, con diferentes tiempos y probabilidades de acierto. Utiliza sus comodines cuando corresponde y lanza el especial al cargarlo. La IA siempre acepta la revancha. Su nivel de rival es independiente del nivel adaptativo de las preguntas de cada jugador.
+
+Al buscar a otra persona, después de elegir personaje se ofrece una partida contra la IA si pasan 20 segundos sin rival. La invitación se cancela si entra otra persona; el jugador decide si la acepta. Antes de empezar se puede cancelar la búsqueda y volver al menú. En esta versión existe una única sala en el servidor: mientras se usa en cualquiera de los modos, otra partida debe esperar. El modo contra otra persona funciona entre dispositivos que puedan acceder al servidor; aún no hay despliegue público ni salas simultáneas.
+
 Cuando entran dos personas, cada una recibe preguntas independientes de un banco provisional de 48 preguntas: ocho categorías, cinco niveles y una alternativa adicional por categoría en el nivel cinco. Tienen diez segundos para responder; el servidor verifica la respuesta, muestra el resultado y envía otra pregunta. Cada jugador empieza en el nivel uno; acertar sube un nivel y fallar o agotar el tiempo lo baja, entre uno y cinco. El orden de categorías se mezcla por separado en cada partida y se mezclan las respuestas. En el tramo final del especial se prioriza la especialidad del personaje. La dificultad se conserva al reconectar y se reinicia al aceptar una revancha.
 
 Combate provisional: 100 puntos de vida por jugador, 10 de daño por respuesta correcta y máximo tres minutos. El servidor decide el resultado por K.O. o por vida restante; la misma vida produce un empate. Si alguien pierde la conexión durante el combate tiene 10 segundos para volver desde la misma pestaña. Mientras tanto se detienen las preguntas, pero el reloj sigue avanzando. Al regresar ambos reciben preguntas nuevas; si no regresa dentro de plazo, el rival conectado gana por abandono. Si termina antes el reloj general, se decide por vida. Si ambos se desconectan, la sesión se cierra sin ganador conectado.
@@ -18,4 +22,4 @@ Instala Node.js y un gestor de paquetes compatible con npm. En esta carpeta, eje
 
 Para probar desde otro dispositivo en la misma red, usa la dirección local del ordenador y el puerto 3000; el cortafuegos debe permitir la conexión. No publiques este prototipo directamente en Internet.
 
-`npm run check` revisa los tipos y `npm test` prueba la gestión básica de la sala. La sala es única, tiene capacidad para dos personas y se vacía al cerrar o perder la conexión; la reconexión de 10 segundos corresponde a la futura partida, no a esta prueba inicial.
+`npm run check` revisa los tipos y `npm test` ejecuta las pruebas automáticas de la sala, las reglas y el rival simulado. En combate se permite recuperar la sesión desde la misma pestaña durante los 10 segundos de reconexión; si el servidor se reinicia, la sesión se pierde.

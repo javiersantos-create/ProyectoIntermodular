@@ -5,6 +5,14 @@ const message = document.querySelector('#message');
 const list = document.querySelector('#players');
 const count = document.querySelector('#count');
 const button = form.querySelector('button');
+const mode = document.querySelector('#mode');
+const botLevel = document.querySelector('#bot-level');
+const botLevelField = document.querySelector('#bot-level-field');
+const botOffer = document.querySelector('#bot-offer');
+const offerLevel = document.querySelector('#offer-level');
+const acceptBot = document.querySelector('#accept-bot');
+const lobbyControls = document.querySelector('#lobby-controls');
+const leaveLobby = document.querySelector('#leave-lobby');
 let myId = null;
 const quiz = document.querySelector('#quiz');
 const title = document.querySelector('#question-title');
@@ -41,7 +49,7 @@ let resumeSecret = sessionStorage.getItem(secretKey);
 function resetSession(text) {
   clearInterval(interval); clearInterval(matchInterval);
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
-  quiz.hidden = true; combat.hidden = true; rematch.hidden = true;
+  quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true;
   characterSelect.hidden = true; combatEvent.textContent = '';
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); arena.classList.remove('fogged', 'ultimate-hit');
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
@@ -134,6 +142,7 @@ async function loadCharacters() {
 }
 const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
+  botOffer.hidden = true; lobbyControls.hidden = true;
   gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
   clearInterval(matchInterval);
@@ -153,6 +162,22 @@ socket.on('match:resumed', (match) => {
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:paused', (state) => { gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; });
+socket.on('match:offer-bot', () => { if (myId && !gameActive) botOffer.hidden = false; });
+socket.on('match:offer-cancelled', () => { botOffer.hidden = true; acceptBot.disabled = false; });
+acceptBot.addEventListener('click', () => {
+  acceptBot.disabled = true;
+  socket.timeout(5000).emit('bot:offer:accept', offerLevel.value, (error, result) => {
+    if (error || !result?.ok) { message.textContent = error ? 'No se pudo iniciar la partida contra IA.' : result.error; acceptBot.disabled = false; }
+  });
+});
+leaveLobby.addEventListener('click', () => {
+  leaveLobby.disabled = true;
+  socket.timeout(5000).emit('lobby:leave', (error, result) => {
+    leaveLobby.disabled = false;
+    if (error || !result?.ok) { message.textContent = error ? 'No se pudo salir de la sala.' : result.error; return; }
+    resetSession('Has salido de la sala.');
+  });
+});
 socket.on('match:health', (state) => {
   showHealth(state.players);
   if (state.ultimate) { clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit'); void arena.offsetWidth; arena.classList.add('ultimate-hit'); ultimateTimer = setTimeout(() => arena.classList.remove('ultimate-hit'), 650); }
@@ -215,21 +240,22 @@ socket.on('quiz:result', (result) => {
 });
 form.addEventListener('submit', (event) => {
   event.preventDefault(); button.disabled = true;
-  socket.timeout(5000).emit('join', nameInput.value, (error, result) => {
+  socket.timeout(5000).emit('join', { name: nameInput.value, mode: mode.value, botLevel: botLevel.value }, (error, result) => {
     button.disabled = false;
     if (error) { message.textContent = 'El servidor no ha respondido. Inténtalo de nuevo.'; return; }
     if (!result.ok) { message.textContent = result.error; return; }
-    myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); form.hidden = true;
+    myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); form.hidden = true; lobbyControls.hidden = false;
     characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; });
     characterSelect.hidden = false; message.textContent = 'Elige tu personaje.';
   });
 });
+mode.addEventListener('change', () => { botLevelField.hidden = mode.value !== 'bot'; });
 socket.on('players', (players) => {
   list.replaceChildren(); count.textContent = `${players.length} / 2`;
   players.forEach((player) => {
     const item = document.createElement('li');
     const character = characters.find((item) => item.id === player.characterId);
-    item.textContent = player.name + (player.id === myId ? ' (YO)' : '') + (character ? ` · ${character.name}` : ' · Eligiendo personaje');
+    item.textContent = player.name + (player.id === myId ? ' (YO)' : '') + (player.isBot ? ' (IA)' : '') + (character ? ` · ${character.name}` : ' · Eligiendo personaje');
     list.appendChild(item);
   });
   if (myId && characterSelect.hidden && combat.hidden) message.textContent = players.length === 2 ? 'Esperando la elección del rival…' : 'Esperando a otro jugador…';
