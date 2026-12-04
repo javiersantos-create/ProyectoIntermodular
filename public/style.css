@@ -1,4 +1,5 @@
 :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101521; color: #f1f5ff; }
+.rotate-notice { display: none; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
 main { box-sizing: border-box; width: min(94%, 620px); padding: 2rem; border: 1px solid #34435d; border-radius: 18px; background: #192335; }
 .eyebrow { font-size: .75rem; letter-spacing: .15em; color: #81dfd0; font-weight: 700; }
@@ -38,3 +39,29 @@ progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 .summary-card p { margin: 0; }
 #result { min-height: 1.5em; font-weight: 700; }
 @media (max-width: 400px) { .answers { grid-template-columns: 1fr; } }
+/* El aviso solo afecta a pantallas táctiles pequeñas; no bloquea ventanas de ordenador. */
+@media (orientation: portrait) and (hover: none) and (pointer: coarse) and (max-width: 700px) {
+  .rotate-notice { box-sizing: border-box; position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 2rem; background: #101521; text-align: center; }
+  .rotate-notice h2 { display: block; font-size: 1.5rem; }
+  .rotate-notice p { max-width: 28rem; }
+  .rotate-icon { font-size: 4rem; line-height: 1; color: #80e3cb; margin: 0; }
+}
+/* Dos columnas mantienen la pregunta y la arena juntas en móviles apaisados. */
+@media (orientation: landscape) and (hover: none) and (pointer: coarse) and (max-height: 600px) {
+  body { display: block; }
+  main { width: min(100%, 1000px); margin: 0 auto; padding: .8rem; }
+  body.in-combat main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; align-items: start; }
+  body.in-combat main > :not(#combat):not(#quiz) { display: none; }
+  body.in-combat #combat, body.in-combat #quiz { margin: 0; min-width: 0; }
+  body.in-combat #combat { max-height: calc(100dvh - 1.6rem); overflow-y: auto; }
+  body.in-combat #combat h2, body.in-combat #quiz h2 { margin: .25rem 0; }
+  body.in-combat #combat section { margin-top: .5rem; }
+  body.in-combat .arena, body.in-combat .fighters { min-height: 85px; }
+  body.in-combat .fighter img { width: 65px; height: 75px; }
+  body.in-combat .health-row label { margin: .2rem 0 0; }
+  body.in-combat #combat .note { display: none; }
+  body.in-combat #combat p, body.in-combat #quiz p { margin: .3rem 0; }
+  body.in-combat button { min-height: 44px; padding: .45rem .6rem; }
+  body.in-combat #quiz { position: sticky; top: .8rem; }
+  body.in-combat .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

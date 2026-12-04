@@ -55,6 +55,7 @@ const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
 
 function resetSession(text) {
+  document.body.classList.remove('in-combat');
   clearInterval(interval); clearInterval(matchInterval);
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
@@ -157,6 +158,7 @@ async function loadCharacters() {
 }
 const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
+  document.body.classList.add('in-combat');
   botOffer.hidden = true; lobbyControls.hidden = true;
   gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; matchSummary.hidden = true; summaryPlayers.replaceChildren(); acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
@@ -169,6 +171,7 @@ socket.on('match:started', (match) => {
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:resumed', (match) => {
+  document.body.classList.add('in-combat');
   gameActive = true; renderPowers();
   characterSelect.hidden = true; combat.hidden = false; showHealth(match.players); showArena(match); message.textContent = '¡Los dos jugadores han vuelto!';
   clearInterval(matchInterval);
@@ -200,6 +203,7 @@ socket.on('match:health', (state) => {
   if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
 });
 socket.on('match:finished', (match) => {
+  document.body.classList.remove('in-combat');
   gameActive = false; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);
