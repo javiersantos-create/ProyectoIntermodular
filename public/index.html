@@ -16,9 +16,23 @@
     <p class="eyebrow">TRIVIA FIGHTER · PROTOTIPO</p>
     <h1>Combate de prueba</h1>
     <p>Entra con un nombre para enfrentarte a otro jugador.</p>
+    <section id="account-panel" aria-labelledby="account-title">
+      <h2 id="account-title">Tu cuenta</h2>
+      <p class="note">Puedes jugar como invitado o usar una cuenta. Los usuarios registrados se muestran con @.</p>
+      <form id="account-form">
+        <label for="account-username">Nombre de usuario</label>
+        <input id="account-username" autocomplete="username" maxlength="21" placeholder="Ejemplo: javiersm212" required>
+        <label for="account-password">Contraseña</label>
+        <input id="account-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required>
+        <p class="note">Usuario: 3 a 20 letras sin acentos, números o guiones bajos. Contraseña: mínimo 12 caracteres.</p>
+        <div class="form-row"><button type="submit" value="login">Iniciar sesión</button><button type="submit" value="register">Crear cuenta</button></div>
+      </form>
+      <div id="account-current" hidden><p id="account-name"></p><button id="account-logout" type="button">Cerrar sesión</button></div>
+      <p id="account-message" role="status" aria-live="polite"></p>
+    </section>
     <form id="join-form">
       <label for="name">Nombre de usuario</label>
-      <div class="form-row"><input id="name" name="name" minlength="2" maxlength="20" required autocomplete="nickname" placeholder="Tu nombre"></div>
+      <div class="form-row"><input id="name" name="name" minlength="2" maxlength="21" required autocomplete="nickname" placeholder="Tu nombre"></div>
       <label for="mode">Modo de juego</label>
       <select id="mode"><option value="online">Buscar rival</option><option value="bot">Contra la IA</option><option value="private-create">Crear sala privada</option><option value="private-join">Unirme con código</option></select>
       <div id="bot-level-field" hidden>

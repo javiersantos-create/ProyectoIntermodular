@@ -1,5 +1,13 @@
 const socket = io();
 const form = document.querySelector('#join-form');
+const accountPanel = document.querySelector('#account-panel');
+const accountForm = document.querySelector('#account-form');
+const accountUsername = document.querySelector('#account-username');
+const accountPassword = document.querySelector('#account-password');
+const accountCurrent = document.querySelector('#account-current');
+const accountName = document.querySelector('#account-name');
+const accountMessage = document.querySelector('#account-message');
+const accountLogout = document.querySelector('#account-logout');
 const nameInput = document.querySelector('#name');
 const message = document.querySelector('#message');
 const list = document.querySelector('#players');
@@ -57,6 +65,44 @@ let privateState = null, gameActive = false, fogTimer, ultimateTimer;
 let characters = [];
 const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
+let account = null;
+
+function showAccount(user) {
+  account = user; accountForm.hidden = !!user; accountCurrent.hidden = !user;
+  accountName.textContent = user ? `Sesión iniciada: @${user.username}` : '';
+  nameInput.readOnly = !!user; nameInput.value = user ? `@${user.username}` : '';
+}
+async function loadAccount() {
+  try { const response = await fetch('/api/auth/me', { cache: 'no-store' }); if (!response.ok) throw new Error(); showAccount((await response.json()).user); return true; }
+  catch { accountMessage.textContent = 'No se pudo comprobar la sesión. Recarga la página.'; return false; }
+}
+accountForm.querySelectorAll('button').forEach(button => { button.disabled = true; });
+const accountReady = loadAccount();
+accountReady.then(ready => { if (ready) accountForm.querySelectorAll('button').forEach(button => { button.disabled = false; }); });
+accountForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const action = event.submitter?.value;
+  if (action !== 'register' && action !== 'login') return;
+  button.disabled = true;
+  const buttons = accountForm.querySelectorAll('button'); buttons.forEach(button => { button.disabled = true; });
+  try {
+    const response = await fetch(`/api/auth/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: accountUsername.value, password: accountPassword.value }) });
+    const result = await response.json();
+    if (!response.ok) { accountMessage.textContent = result.error ?? 'No se pudo completar la operación.'; return; }
+    accountPassword.value = ''; accountMessage.textContent = 'Sesión iniciada.'; showAccount(result.user);
+    socket.disconnect().connect();
+  } catch { accountMessage.textContent = 'No se pudo conectar con el servidor.'; }
+  finally { buttons.forEach(button => { button.disabled = false; }); if (socket.connected) button.disabled = false; }
+});
+accountLogout.addEventListener('click', async () => {
+  accountLogout.disabled = true; button.disabled = true;
+  try {
+    const response = await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (!response.ok) throw new Error();
+    showAccount(null); accountMessage.textContent = 'Sesión cerrada.'; socket.disconnect().connect();
+  } catch { accountMessage.textContent = 'No se pudo cerrar la sesión.'; }
+  finally { accountLogout.disabled = false; if (socket.connected) button.disabled = false; }
+});
 
 function resetSession(text) {
   document.body.classList.remove('in-combat');
@@ -65,7 +111,7 @@ function resetSession(text) {
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); arena.classList.remove('fogged', 'ultimate-hit');
-  list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
+  list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; accountPanel.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
 function showRoomCode(code) {
@@ -251,12 +297,12 @@ declineRematch.addEventListener('click', () => socket.emit('rematch:decline'));
 
 socket.on('connect', async () => {
   button.disabled = true;
-  if (!await charactersReady) return;
+  if (!await charactersReady || !await accountReady) return;
   if (!resumeSecret) { message.textContent = 'Conectado. Elige tu nombre para entrar.'; button.disabled = false; return; }
   message.textContent = 'Intentando recuperar tu partida…'; button.disabled = true;
   socket.timeout(5000).emit('session:resume', resumeSecret, (error, result) => {
     if (error || !result.ok) { resetSession('No se pudo recuperar la partida. Vuelve a entrar.'); return; }
-    myId = result.id; showRoomCode(result.roomCode); form.hidden = true; button.disabled = false;
+    myId = result.id; showRoomCode(result.roomCode); form.hidden = true; accountPanel.hidden = true; button.disabled = false;
   });
 });
 socket.on('disconnect', () => {
@@ -305,7 +351,7 @@ form.addEventListener('submit', (event) => {
     button.disabled = false;
     if (error) { message.textContent = 'El servidor no ha respondido. Inténtalo de nuevo.'; return; }
     if (!result.ok) { message.textContent = result.error; return; }
-    myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); showRoomCode(result.roomCode); form.hidden = true; lobbyControls.hidden = false;
+    myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); showRoomCode(result.roomCode); form.hidden = true; accountPanel.hidden = true; lobbyControls.hidden = false;
     characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; });
     characterSelect.hidden = false; message.textContent = 'Elige tu personaje.';
   });
