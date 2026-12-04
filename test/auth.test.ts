@@ -34,4 +34,18 @@ test('cuentas registradas reservan el nombre y la sesión identifica al jugador'
   assert.equal((await players)[0].name, '@javier');
   assert.equal((await post('logout', {}, cookie)).status, 200);
   assert.equal(((await (await fetch(`${url}/api/auth/me`, { headers: { cookie } })).json()) as {user: unknown}).user, null);
+  const expiredSocket = await connect(cookie);
+  assert.equal((await join(expiredSocket, '@javier')).ok, false);
+});
+
+test('la API limita intentos y exige JSON para acciones de sesión', async (t) => {
+  const server = createGameServer();
+  await new Promise<void>(resolve => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`;
+  t.after(() => server.io.close());
+  assert.equal((await fetch(`${url}/api/auth/logout`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })).status, 415);
+  const attempt = () => fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  for (let i = 0; i < 20; i++) assert.equal((await attempt()).status, 401);
+  assert.equal((await attempt()).status, 429);
 });

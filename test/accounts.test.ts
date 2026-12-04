@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { AccountStore } from '../src/accounts';
@@ -33,4 +33,26 @@ test('acceso y sesión requieren credenciales válidas y el cierre invalida la s
   assert.equal(store.session('token-falso'), null);
   store.revoke(token); assert.equal(store.session(token), null);
   store.close();
+});
+
+test('cuenta y sesión sobreviven al reinicio sin guardar secretos en texto claro', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'trivia-restart-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const filename = path.join(dir, 'users.sqlite');
+  const password = 'frase secreta para prueba 321';
+  const store = new AccountStore(filename);
+  const created = await store.register('luchador', password); assert.equal(created.ok, true);
+  if (!created.ok) throw new Error('No se pudo crear la cuenta');
+  const token = store.createSession(created.user);
+  store.close();
+  const bytes = readFileSync(filename);
+  assert.equal(bytes.includes(Buffer.from(password)), false);
+  assert.equal(bytes.includes(Buffer.from(token)), false);
+  const reopened = new AccountStore(filename);
+  assert.deepEqual(reopened.session(token), created.user);
+  assert.deepEqual(await reopened.login('LUCHADOR', password), created.user);
+  reopened.revoke(token); reopened.close();
+  const again = new AccountStore(filename);
+  assert.equal(again.session(token), null);
+  again.close();
 });
