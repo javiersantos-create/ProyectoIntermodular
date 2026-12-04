@@ -10,7 +10,9 @@ import { characters } from './characters';
 
 type Powerup = 'shield' | 'lifesteal' | 'fog';
 type BotLevel = 'easy' | 'normal' | 'hard';
-type Player = { id: string; name: string; secret: string; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
+type MatchStats = { correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
+const emptyStats = (): MatchStats => ({ correct: 0, incorrect: 0, timeout: 0, bestStreak: 0, damageDealt: 0 });
+type Player = { id: string; name: string; secret: string; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; stats: MatchStats; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
 type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
@@ -100,7 +102,7 @@ export function createGameServer(options: Config = {}) {
   };
   const createPlayer = (name: string, socketId: string | null, botLevel: BotLevel | null): Player => ({
     id: randomUUID(), name, secret: botLevel ? '' : randomBytes(32).toString('hex'), socketId, botLevel,
-    health: 100, characterId: botLevel ? characters[randomInt(characters.length)].id : null, streak: 0,
+    health: 100, characterId: botLevel ? characters[randomInt(characters.length)].id : null, streak: 0, stats: emptyStats(),
     difficulty: 1, categoryOrder: [], lastQuestionId: null, usedQuestions: new Set(), inventory: [], shield: false, lifesteal: false,
     fogUntil: 0, completed: new Set(), specialtyCorrect: 0, ultimateUsed: false,
   });
@@ -126,7 +128,8 @@ export function createGameServer(options: Config = {}) {
     phase = 'finished'; votes.clear();
     const bot = [...players.values()].find((player) => player.botLevel !== null);
     if (bot) votes.add(bot.id);
-    broadcast('match:finished', { reason, winnerId, players: score, rematchMs });
+    const stats = [...players.values()].map((p) => ({ id: p.id, ...p.stats }));
+    broadcast('match:finished', { reason, winnerId, players: score, stats, rematchMs });
     if (bot) broadcast('rematch:status', { accepted: [...votes] });
     rematchTimer = setTimeout(() => closeSession('El tiempo para la revancha terminó. Vuelve al menú.'), rematchMs);
   };
@@ -168,7 +171,7 @@ export function createGameServer(options: Config = {}) {
     const categoryNames = [...new Set(questions.map((question) => question.category))];
     let firstCategory: string | undefined;
     for (const p of players.values()) {
-      p.health = 100; p.streak = 0; p.inventory = (options.drawPowerups ?? drawPowerups)();
+      p.health = 100; p.streak = 0; p.stats = emptyStats(); p.inventory = (options.drawPowerups ?? drawPowerups)();
       p.difficulty = 1; p.lastQuestionId = null; p.usedQuestions.clear();
       p.categoryOrder = (options.orderCategories ?? shuffleCategories)(categoryNames);
       if (p.categoryOrder[0] === firstCategory) p.categoryOrder.push(p.categoryOrder.shift()!);
@@ -196,6 +199,10 @@ export function createGameServer(options: Config = {}) {
     const attacker = players.get(id);
     if (!attacker) return;
     attacker.streak = correct ? attacker.streak + 1 : 0;
+    if (timedOut) attacker.stats.timeout++;
+    else if (correct) attacker.stats.correct++;
+    else attacker.stats.incorrect++;
+    attacker.stats.bestStreak = Math.max(attacker.stats.bestStreak, attacker.streak);
     attacker.difficulty = Math.max(1, Math.min(5, attacker.difficulty + (correct ? 1 : -1)));
     if (correct) {
       const specialty = characters.find((c) => c.id === attacker.characterId)!.category;
@@ -214,6 +221,7 @@ export function createGameServer(options: Config = {}) {
         attacker.lifesteal = false;
         const healing = Math.min(requestedHealing, 100 - attacker.health);
         attacker.health += healing;
+        attacker.stats.damageDealt += Math.min(opponent.health, attackDamage);
         opponent.health = Math.max(0, opponent.health - attackDamage);
         broadcast('match:health', { players: publicPlayers(), attackerId: id, damage: attackDamage, specialist, healing, blocked });
         sendPrivate(attacker); sendPrivate(opponent);
@@ -250,6 +258,7 @@ export function createGameServer(options: Config = {}) {
     p.ultimateUsed = true;
     const blocked = opponent.shield; opponent.shield = false;
     const attackDamage = blocked ? 0 : 25;
+    p.stats.damageDealt += Math.min(opponent.health, attackDamage);
     opponent.health = Math.max(0, opponent.health - attackDamage);
     sendPrivate(p); sendPrivate(opponent);
     broadcast('match:health', { players: publicPlayers(), attackerId: p.id, damage: attackDamage, specialist: false, healing: 0, blocked, ultimate: true });

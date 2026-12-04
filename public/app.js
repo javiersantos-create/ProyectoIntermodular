@@ -32,6 +32,8 @@ const combat = document.querySelector('#combat');
 const healthBars = document.querySelector('#health-bars');
 const matchTimer = document.querySelector('#match-timer');
 const matchResult = document.querySelector('#match-result');
+const matchSummary = document.querySelector('#match-summary');
+const summaryPlayers = document.querySelector('#summary-players');
 const rematch = document.querySelector('#rematch');
 const rematchMessage = document.querySelector('#rematch-message');
 const acceptRematch = document.querySelector('#rematch-accept');
@@ -56,7 +58,7 @@ function resetSession(text) {
   clearInterval(interval); clearInterval(matchInterval);
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
-  characterSelect.hidden = true; combatEvent.textContent = '';
+  characterSelect.hidden = true; combatEvent.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); arena.classList.remove('fogged', 'ultimate-hit');
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
@@ -157,7 +159,7 @@ const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
   botOffer.hidden = true; lobbyControls.hidden = true;
   gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
-  characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
+  characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; matchSummary.hidden = true; summaryPlayers.replaceChildren(); acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
   const update = () => {
@@ -204,6 +206,17 @@ socket.on('match:finished', (match) => {
   const winner = match.players.find((player) => player.id === match.winnerId);
   const reason = match.reason === 'ko' ? '¡K.O.! ' : match.reason === 'abandon' ? 'Abandono. ' : 'Tiempo agotado. ';
   matchResult.textContent = winner ? `${reason}Ganador: ${winner.name}${winner.id === myId ? ' (YO)' : ''}.` : `${reason}¡Empate!`;
+  summaryPlayers.replaceChildren();
+  for (const player of match.players) {
+    const stats = match.stats.find((entry) => entry.id === player.id);
+    if (!stats) continue;
+    const card = document.createElement('article'); card.className = 'summary-card';
+    const name = document.createElement('h3'); name.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''}`;
+    const details = document.createElement('p');
+    details.textContent = `Aciertos: ${stats.correct} · Fallos: ${stats.incorrect} · Tiempo agotado: ${stats.timeout} · Mejor racha: ${stats.bestStreak} · Daño causado: ${stats.damageDealt}`;
+    card.append(name, details); summaryPlayers.appendChild(card);
+  }
+  matchSummary.hidden = false;
   rematch.hidden = false; acceptRematch.disabled = false;
   rematchMessage.textContent = `¿Quieres revancha? Hay ${Math.ceil(match.rematchMs / 1000)} segundos para que ambos acepten.`;
 });

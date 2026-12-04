@@ -172,12 +172,14 @@ test('daño validado produce K.O. y detiene la partida', async (t) => {
   assert.deepEqual((await started).players.map((p) => p.health), [100, 100]);
   const question = await questionPromise;
   assert.equal(question.durationMs, 10_000, 'el tiempo por defecto debe ser de 10 segundos');
-  const resultA = next<{winnerId: string; reason: string; players: Array<{id: string; health: number}>}>(a, 'match:finished');
+  const resultA = next<{winnerId: string; reason: string; players: Array<{id: string; health: number}>; stats: Array<{id: string; correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number}>}>(a, 'match:finished');
   const resultB = next<{winnerId: string; reason: string}>(b, 'match:finished');
   a.emit('quiz:answer', {token: question.token, index: questions.find((q) => q.text === question.text)!.correctIndex});
   const [endA, endB] = await Promise.all([resultA, resultB]);
   assert.equal(endA.reason, 'ko'); assert.equal(endA.winnerId, playerA.id); assert.equal(endB.winnerId, playerA.id);
   assert.equal(endA.players.find((p) => p.id === playerB.id)?.health, 0);
+  assert.deepEqual(endA.stats.find((p) => p.id === playerA.id), { id: playerA.id, correct: 1, incorrect: 0, timeout: 0, bestStreak: 1, damageDealt: 100 });
+  assert.deepEqual(endA.stats.find((p) => p.id === playerB.id), { id: playerB.id, correct: 0, incorrect: 0, timeout: 0, bestStreak: 0, damageDealt: 0 });
 });
 
 test('al terminar el tiempo gana quien conserva más vida y se reconoce el empate', async (t) => {
@@ -263,7 +265,7 @@ test('revancha requiere dos aceptaciones y reinicia salud', async (t) => {
   await Promise.all([a, b].map((s) => new Promise<void>((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
   const join = joinAndSelect;
   const next = <T>(s: Socket, e: string) => new Promise<T>((resolve) => s.once(e, resolve));
-  await join(a, 'Javier'); const qPromise = next<{token: string; text: string}>(a, 'quiz:question');
+  const playerA = await join(a, 'Javier'); const qPromise = next<{token: string; text: string}>(a, 'quiz:question');
   await join(b, 'ChatGPT'); const q = await qPromise;
   const endA = next<unknown>(a, 'match:finished'), endB = next<unknown>(b, 'match:finished');
   a.emit('quiz:answer', {token: q.token, index: questions.find((item) => item.text === q.text)!.correctIndex});
@@ -273,10 +275,16 @@ test('revancha requiere dos aceptaciones y reinicia salud', async (t) => {
   assert.equal((await accept(a)).ok, true); assert.equal((await accept(a)).ok, true);
   assert.equal(restarted, 0);
   const start = next<{players: Array<{health: number}>}>(a, 'match:started');
-  const rematchQuestion = next<{difficulty: number}>(a, 'quiz:question');
+  const rematchQuestion = next<{difficulty: number; token: string; text: string}>(a, 'quiz:question');
   assert.equal((await accept(b)).ok, true);
   assert.deepEqual((await start).players.map((p) => p.health), [100, 100]);
-  assert.equal((await rematchQuestion).difficulty, 1);
+  const nextQuestion = await rematchQuestion;
+  assert.equal(nextQuestion.difficulty, 1);
+  const secondEnd = next<{stats: Array<{id: string; correct: number; damageDealt: number}>}>(a, 'match:finished');
+  a.emit('quiz:answer', {token: nextQuestion.token, index: questions.find((item) => item.text === nextQuestion.text)!.correctIndex});
+  const stats = (await secondEnd).stats.find((entry) => entry.id === playerA.id);
+  assert.equal(stats?.correct, 1);
+  assert.equal(stats?.damageDealt, 100);
 });
 
 test('espera a ambos personajes y aplica especialidad y curación sin superar 100', async (t) => {
