@@ -7,13 +7,16 @@ import { performance } from 'node:perf_hooks';
 import { questions, Question } from './questions';
 import { selectQuestion } from './question-selection';
 import { characters } from './characters';
+import { AccountStore } from './accounts';
+import { installAuth, readSessionCookie } from './auth';
+import { mkdirSync } from 'node:fs';
 
 type Powerup = 'shield' | 'lifesteal' | 'fog';
 type BotLevel = 'easy' | 'normal' | 'hard';
 type MatchStats = { correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
 const emptyStats = (): MatchStats => ({ correct: 0, incorrect: 0, timeout: 0, bestStreak: 0, damageDealt: 0 });
 type Player = { id: string; name: string; secret: string; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; stats: MatchStats; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
-type Config = { questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
+type Config = { accountDbPath?: string; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
 type Room = { kind: RoomKind; code: string | null; canJoin: () => boolean; isEmpty: () => boolean; attach: (socket: Socket) => { join: Handler; resume: Handler; detach: () => void } };
@@ -42,6 +45,9 @@ function shuffleCategories(categories: string[]): string[] {
 
 export function createGameServer(options: Config = {}) {
   const app = express(), httpServer = createServer(app), io = new Server(httpServer);
+  const accounts = new AccountStore(options.accountDbPath ?? ':memory:');
+  installAuth(app, accounts);
+  httpServer.once('close', () => accounts.close());
   app.use(express.static(path.resolve(process.cwd(), 'public')));
   app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
   app.get('/api/characters', (_req, res) => res.json(characters));
@@ -292,7 +298,7 @@ export function createGameServer(options: Config = {}) {
       if (mode !== 'online' && mode !== 'bot') return ack({ ok: false, error: 'Selecciona un modo válido.' });
       if (mode === 'bot' && !isBotLevel(botLevel)) return ack({ ok: false, error: 'Selecciona un nivel de IA válido.' });
       const name = proposedName.normalize('NFC').trim().replace(/\s+/g, ' ');
-      if (name.length < 2 || name.length > 20 || /[\u0000-\u001f\u007f]/.test(name)) return ack({ ok: false, error: 'El nombre debe tener entre 2 y 20 caracteres.' });
+      if (name.length < 2 || name.length > (name.startsWith('@') ? 21 : 20) || /[\u0000-\u001f\u007f]/.test(name)) return ack({ ok: false, error: 'El nombre debe tener entre 2 y 20 caracteres.' });
       if (players.size >= 2 || phase !== 'waiting' || (mode === 'bot' && players.size !== 0)) return ack({ ok: false, error: 'La sala está ocupada. Inténtalo cuando termine la partida.' });
       if ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return ack({ ok: false, error: 'Ese nombre ya está en uso.' });
       const player = createPlayer(name, socket.id, null);
@@ -407,6 +413,9 @@ export function createGameServer(options: Config = {}) {
       const request = typeof raw === 'string' ? { name: raw, mode: 'online' } : raw;
       if (!request || typeof request !== 'object') return ack({ ok: false, error: 'Datos de entrada inválidos.' });
       const data = request as { name?: unknown; mode?: unknown; code?: unknown; botLevel?: unknown };
+      const user = accounts.session(readSessionCookie(socket.handshake.headers.cookie));
+      if (!user && typeof data.name === 'string' && data.name.trim().startsWith('@')) return ack({ ok: false, error: 'Los nombres con @ son para cuentas registradas. Inicia sesión o usa otro nombre.' });
+      if (!user && accounts.isReserved(data.name)) return ack({ ok: false, error: 'Este nombre está registrado. Inicia sesión o usa otro nombre.' });
       const mode = data.mode ?? 'online';
       let room: Room | undefined;
       if (mode === 'online') room = [...rooms].find((item) => item.kind === 'public' && item.canJoin()) ?? createRoom('public', null);
@@ -422,7 +431,7 @@ export function createGameServer(options: Config = {}) {
       const target = room;
       const binding = target.attach(socket);
       attachments.set(socket.id, { room: target, detach: binding.detach });
-      const normalized = { ...data, mode: mode === 'bot' ? 'bot' : 'online' };
+      const normalized = { ...data, name: user ? `@${user.username}` : data.name, mode: mode === 'bot' ? 'bot' : 'online' };
       binding.join(normalized, (result: { ok: boolean; secret?: string }) => {
         if (!result.ok) { releaseSocket(socket.id); if (target.isEmpty()) forgetRoom(target); return ack(result); }
         if (result.secret) secretRooms.set(result.secret, target);
@@ -445,5 +454,7 @@ export function createGameServer(options: Config = {}) {
 }
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
-  createGameServer().httpServer.listen(port, () => console.log(`Trivia Fighter: http://localhost:${port}`));
+  const dataDir = path.resolve(process.cwd(), 'data');
+  mkdirSync(dataDir, { recursive: true });
+  createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite') }).httpServer.listen(port, () => console.log(`Trivia Fighter: http://localhost:${port}`));
 }

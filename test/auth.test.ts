@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { io as client, Socket } from 'socket.io-client';
+import { createGameServer } from '../src/server';
+
+test('cuentas registradas reservan el nombre y la sesión identifica al jugador', async (t) => {
+  const server = createGameServer();
+  await new Promise<void>(resolve => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`;
+  const sockets: Socket[] = [];
+  t.after(() => { sockets.forEach(s => s.disconnect()); server.io.close(); });
+  const post = (route: string, data: object, cookie?: string, origin?: string) => fetch(`${url}/api/auth/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...(origin ? { origin } : {}) }, body: JSON.stringify(data) });
+  assert.equal((await post('register', { username: 'javier', password: 'contraseña segura' }, undefined, 'https://otro.example')).status, 403);
+  const registered = await post('register', { username: '@Javier', password: 'contraseña segura' });
+  assert.equal(registered.status, 201);
+  const cookie = registered.headers.get('set-cookie')!;
+  assert.match(cookie, /HttpOnly/i); assert.match(cookie, /SameSite=Strict/i);
+  assert.equal((await post('register', { username: 'JAVIER', password: 'otra contraseña segura' })).status, 400);
+  assert.equal((await post('login', { username: 'javier', password: 'incorrecta' })).status, 401);
+  const user = await (await fetch(`${url}/api/auth/me`, { headers: { cookie } })).json() as {user: {username: string}};
+  assert.equal(user.user.username, 'javier');
+  const connect = async (authCookie?: string) => {
+    const socket = client(url, { forceNew: true, extraHeaders: authCookie ? { cookie: authCookie } : {} }); sockets.push(socket);
+    await new Promise<void>((resolve, reject) => { socket.once('connect', resolve); socket.once('connect_error', reject); }); return socket;
+  };
+  const guest = await connect();
+  const join = (socket: Socket, name: string): Promise<{ok: boolean; error?: string}> => new Promise(resolve => socket.emit('join', name, resolve));
+  assert.equal((await join(guest, 'JAVIER')).ok, false);
+  assert.equal((await join(guest, '@otro')).ok, false);
+  const authenticated = await connect(cookie);
+  const players = new Promise<Array<{name: string}>>(resolve => authenticated.once('players', resolve));
+  assert.equal((await join(authenticated, 'nombre falsificado')).ok, true);
+  assert.equal((await players)[0].name, '@javier');
+  assert.equal((await post('logout', {}, cookie)).status, 200);
+  assert.equal(((await (await fetch(`${url}/api/auth/me`, { headers: { cookie } })).json()) as {user: unknown}).user, null);
+});
