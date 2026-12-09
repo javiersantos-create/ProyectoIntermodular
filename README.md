@@ -71,3 +71,5 @@ Cada barra de vida muestra un corazón y un texto que identifica al jugador. Con
 Si el servidor rechaza un comodín o el especial, o falla la confirmación, el combate muestra un aviso y permite reintentarlo cuando el estado disponible lo permite.
 
 Si se pierde la confirmación al entrar en una sala, el cliente restablece su conexión y pide reintentar. Esto libera la conexión anterior; no se entra automáticamente en otra sala. La disponibilidad de red y la limpieza efectiva de la sala deben verificarse en una prueba real.
+
+Para una demostración con Mac y móvil en la misma red, consulta [GUIA_DEMOSTRACION.md](GUIA_DEMOSTRACION.md). El servidor de prueba utiliza HTTP y no está preparado para publicarse en Internet.
