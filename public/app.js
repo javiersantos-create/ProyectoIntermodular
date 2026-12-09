@@ -8,6 +8,9 @@ const accountCurrent = document.querySelector('#account-current');
 const accountName = document.querySelector('#account-name');
 const accountMessage = document.querySelector('#account-message');
 const accountLogout = document.querySelector('#account-logout');
+const historyList = document.querySelector('#history-list');
+const historyMessage = document.querySelector('#history-message');
+const historyRefresh = document.querySelector('#history-refresh');
 const nameInput = document.querySelector('#name');
 const message = document.querySelector('#message');
 const list = document.querySelector('#players');
@@ -76,7 +79,29 @@ function showAccount(user) {
   account = user; accountForm.hidden = !!user; accountCurrent.hidden = !user;
   accountName.textContent = user ? `Sesión iniciada: @${user.username}` : '';
   nameInput.readOnly = !!user; nameInput.value = user ? `@${user.username}` : '';
+  historyList.replaceChildren(); historyMessage.textContent = '';
+  if (user) void loadHistory(user);
 }
+async function loadHistory(user) {
+  historyMessage.textContent = 'Cargando historial…';
+  try {
+    const response = await fetch('/api/auth/history', { cache: 'no-store' });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (account?.id !== user.id) return;
+    historyList.replaceChildren();
+    const outcomes = { win: 'Victoria', loss: 'Derrota', draw: 'Empate', cancelled: 'Sin resultado' };
+    const reasons = { ko: 'K.O.', time: 'Tiempo', abandon: 'Abandono' };
+    data.matches.forEach(match => {
+      const item = document.createElement('li');
+      const date = new Date(match.playedAt).toLocaleString('es-ES');
+      item.textContent = `${date} · ${outcomes[match.outcome] ?? 'Resultado desconocido'} · ${match.mode === 'bot' ? 'Contra IA' : 'Contra jugador'} · ${reasons[match.reason] ?? ''} · Aciertos: ${match.correct} · Fallos: ${match.incorrect} · Tiempo agotado: ${match.timeout} · Mejor racha: ${match.bestStreak} · Daño: ${match.damageDealt}`;
+      historyList.appendChild(item);
+    });
+    historyMessage.textContent = data.matches.length ? 'Se muestran hasta 20 partidas recientes.' : 'Todavía no tienes partidas guardadas.';
+  } catch { if (account?.id === user.id) historyMessage.textContent = 'No se pudo cargar el historial. Inténtalo de nuevo.'; }
+}
+historyRefresh.addEventListener('click', () => { if (account) void loadHistory(account); });
 async function loadAccount() {
   try { const response = await fetch('/api/auth/me', { cache: 'no-store' }); if (!response.ok) throw new Error(); const state = await response.json(); guestTrialAvailable = state.guestTrialAvailable; showAccount(state.user); showGuestTrial(); return true; }
   catch { accountMessage.textContent = 'No se pudo comprobar la sesión. Recarga la página.'; return false; }
@@ -270,6 +295,8 @@ socket.on('match:finished', (match) => {
   const winner = match.players.find((player) => player.id === match.winnerId);
   const reason = match.reason === 'ko' ? '¡K.O.! ' : match.reason === 'abandon' ? 'Abandono. ' : 'Tiempo agotado. ';
   matchResult.textContent = winner ? `${reason}Ganador: ${winner.name}${winner.id === myId ? ' (YO)' : ''}.` : `${reason}¡Empate!`;
+  if (account && match.historySaved === false) matchResult.textContent += ' No se ha podido guardar el historial.';
+  if (account && match.historySaved !== false) void loadHistory(account);
   summaryPlayers.replaceChildren();
   for (const player of match.players) {
     const stats = match.stats.find((entry) => entry.id === player.id);

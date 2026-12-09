@@ -27,7 +27,13 @@
         <p class="note">Usuario: 3 a 20 letras sin acentos, números o guiones bajos. Contraseña: mínimo 12 caracteres.</p>
         <div class="form-row"><button type="submit" value="login">Iniciar sesión</button><button type="submit" value="register">Crear cuenta</button></div>
       </form>
-      <div id="account-current" hidden><p id="account-name"></p><button id="account-logout" type="button">Cerrar sesión</button></div>
+      <div id="account-current" hidden>
+        <p id="account-name"></p><button id="account-logout" type="button">Cerrar sesión</button>
+        <section aria-labelledby="history-title"><h3 id="history-title">Tus últimas partidas</h3>
+          <button id="history-refresh" type="button">Actualizar historial</button>
+          <p id="history-message" role="status" aria-live="polite"></p><ul id="history-list"></ul>
+        </section>
+      </div>
       <p id="account-message" role="status" aria-live="polite"></p>
     </section>
     <form id="join-form">
