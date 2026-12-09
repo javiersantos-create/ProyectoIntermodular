@@ -467,8 +467,25 @@ export function createGameServer(options: Config = {}) {
   return { httpServer, io };
 }
 if (require.main === module) {
-  const port = Number(process.env.PORT) || 3000;
-  const dataDir = path.resolve(process.cwd(), 'data');
+  const rawPort = process.env.PORT ?? '3000';
+  if (!/^\d+$/.test(rawPort) || Number(rawPort) > 65535) throw new Error('PORT debe ser un número entre 0 y 65535.');
+  const port = Number(rawPort);
+  const dataDir = path.resolve(process.env.TRIVIA_DATA_DIR || path.join(process.cwd(), 'data'));
   mkdirSync(dataDir, { recursive: true });
-  createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), enforceGuestTrial: true }).httpServer.listen(port, () => console.log(`Trivia Fighter: http://localhost:${port}`));
+  const server = createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), enforceGuestTrial: true });
+  let stopping = false;
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`Cerrando Trivia Fighter (${signal})…`);
+    void server.io.close((error?: Error) => {
+      if (error) { console.error('No se pudo cerrar el servidor correctamente.'); process.exitCode = 1; }
+      else console.log('Servidor cerrado.');
+    }).catch(() => { console.error('No se pudo cerrar el servidor correctamente.'); process.exitCode = 1; });
+  });
+  server.httpServer.listen(port, () => {
+    const address = server.httpServer.address();
+    const actualPort = address && typeof address !== 'string' ? address.port : port;
+    console.log(`Trivia Fighter: http://localhost:${actualPort}`);
+  });
 }
