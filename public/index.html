@@ -8,6 +8,7 @@
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/warmup-ui.js" defer></script>
   <script src="/stage-effects.js" defer></script>
+  <script src="/guide.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -18,6 +19,7 @@
     <p class="eyebrow">TRIVIA FIGHTER · PROTOTIPO</p>
     <h1>Combate de prueba</h1>
     <p>Entra con un nombre para enfrentarte a otro jugador.</p>
+    <button class="guide-open" type="button" aria-haspopup="dialog">Cómo jugar</button>
     <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
     <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button><p class="sound-status" role="status" aria-live="polite"></p>
     <section id="account-panel" aria-labelledby="account-title">
@@ -94,6 +96,7 @@
     <section aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
     <section id="combat" hidden aria-labelledby="combat-title">
       <h2 id="combat-title">Combate <span id="match-timer"></span></h2>
+      <button class="guide-open" type="button" aria-haspopup="dialog">Cómo jugar · el reloj sigue</button>
       <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
       <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button><p class="sound-status" role="status" aria-live="polite"></p>
       <p id="combat-connection" role="status" aria-live="polite" hidden></p>
@@ -135,5 +138,18 @@
     </section>
     <p class="note">Prototipo: 10 de daño por acierto, 12 en tu especialidad y hasta 5 de vida cada tres aciertos consecutivos.</p>
   </main>
+  <dialog id="game-guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">Cómo jugar a Trivia Fighter</h2>
+    <p><strong>La guía no pausa el combate ni las preguntas: el reloj sigue avanzando.</strong></p>
+    <ul>
+      <li><strong>Combate:</strong> tienes 10 segundos por pregunta. Si aciertas, atacas; si fallas o agotas el tiempo, no golpeas. La partida dura hasta tres minutos: gana quien haga K.O. o conserve más vida; con la misma vida hay empate.</li>
+      <li><strong>Personaje y racha:</strong> acertar en tu especialidad causa 12 de daño en vez de 10. Cada tres aciertos consecutivos recuperas hasta 5 de vida, sin superar 100.</li>
+      <li><strong>Comodines:</strong> recibes dos al azar. El escudo bloquea el siguiente golpe; el robo de vida cura con el siguiente acierto; la niebla dificulta ver el escenario rival durante dos segundos.</li>
+      <li><strong>Ataque especial:</strong> acierta una pregunta de cada una de las otras siete categorías y después dos de tu especialidad. Cuando esté listo, pulsa el botón para lanzarlo una vez. Un escudo puede bloquearlo.</li>
+      <li><strong>Espera y conexión:</strong> puedes practicar en la trivia de espera sin afectar al combate. Si te desconectas en una partida, tienes 10 segundos para volver desde la misma pestaña; el reloj del combate continúa.</li>
+      <li><strong>Después:</strong> para una revancha entre personas, ambas deben tener cuenta y aceptarla dentro del plazo. Con cuenta también puedes consultar tus partidas. La prueba como invitado permite iniciar una partida por navegador; para seguir jugando, crea una cuenta o inicia sesión.</li>
+    </ul>
+    <button id="guide-close" type="button">Cerrar guía</button>
+  </dialog>
 </body>
 </html>

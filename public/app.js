@@ -83,6 +83,7 @@ const warmupUI = createWarmupUI(socket, {
   answers: document.querySelector('#warmup-answers'), result: document.querySelector('#warmup-result'),
   next: document.querySelector('#warmup-next'),
 });
+const gameGuide = createGameGuide(document.querySelector('#game-guide'), document.querySelectorAll('.guide-open'), document.querySelector('#guide-close'));
 
 function renderSound(message = '') {
   document.querySelectorAll('.sound-toggle').forEach(button => { button.setAttribute('aria-pressed', String(soundEnabled)); button.textContent = `Sonido: ${soundEnabled ? 'activado' : 'desactivado'}`; });
@@ -192,6 +193,7 @@ accountLogout.addEventListener('click', async () => {
 });
 
 function resetSession(text) {
+  gameGuide.close();
   warmupUI.hide();
   document.body.classList.remove('in-combat');
   clearInterval(interval); clearInterval(matchInterval); clearInterval(rematchInterval); rematchTimer.textContent = '';
@@ -303,6 +305,7 @@ async function loadCharacters() {
 }
 const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
+  gameGuide.close();
   warmupUI.hide();
   clearInterval(rematchInterval); rematchTimer.textContent = '';
   combatConnection.hidden = true; combatConnection.textContent = '';
@@ -319,6 +322,7 @@ socket.on('match:started', (match) => {
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:resumed', (match) => {
+  gameGuide.close();
   warmupUI.hide();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.add('in-combat');
@@ -370,6 +374,7 @@ socket.on('match:health', (state) => {
   if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${homeSpecial ? '¡Especial en su escenario! ' : state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
 });
 socket.on('match:finished', (match) => {
+  gameGuide.close();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.remove('in-combat');
   gameActive = false; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
@@ -429,6 +434,7 @@ socket.on('connect', async () => {
   });
 });
 socket.on('disconnect', () => {
+  gameGuide.close();
   warmupUI.hide();
   gameActive = false; renderPowers();
   clearInterval(interval); quiz.hidden = true; button.disabled = true;
