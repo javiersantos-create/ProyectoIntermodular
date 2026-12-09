@@ -27,10 +27,16 @@ test('agota cada grupo antes de repetir y mantiene historiales independientes', 
   const independent = new Set<string>();
   const first = selectQuestion(pool, used, null, () => 0);
   assert.equal(selectQuestion(pool, independent, null, () => 0).id, first.id);
-  const second = selectQuestion(pool, used, first.id, () => 0);
-  assert.notEqual(second.id, first.id);
-  const again = selectQuestion(pool, used, second.id, () => 0);
-  assert.notEqual(again.id, second.id);
+  const seen = new Set([first.id]);
+  let previous = first;
+  for (let i = 1; i < pool.length; i++) {
+    const selected = selectQuestion(pool, used, previous.id, () => 0);
+    assert.ok(!seen.has(selected.id), 'no repite antes de agotar el grupo');
+    seen.add(selected.id); previous = selected;
+  }
+  assert.equal(seen.size, pool.length);
+  const again = selectQuestion(pool, used, previous.id, () => 0);
+  assert.notEqual(again.id, previous.id);
   assert.equal(used.size, 1);
   assert.equal(independent.size, 1);
 });
@@ -40,7 +46,7 @@ test('cada grupo tiene varias preguntas y los enunciados no están duplicados', 
   assert.equal(new Set(texts).size, texts.length);
   for (const category of new Set(questions.map(q => q.category))) {
     for (let difficulty = 1; difficulty <= 5; difficulty++) {
-      assert.ok(questions.filter(q => q.category === category && q.difficulty === difficulty).length >= 2, `Faltan alternativas en ${category}, nivel ${difficulty}`);
+      assert.ok(questions.filter(q => q.category === category && q.difficulty === difficulty).length >= 3, `Faltan alternativas en ${category}, nivel ${difficulty}`);
     }
   }
 });

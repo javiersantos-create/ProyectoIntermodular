@@ -40,17 +40,24 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .health-row label { margin: .8rem 0 .2rem; font-size: .9rem; }
 .characters { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: .65rem; }
 .characters button { padding: .4rem; text-align: center; background: #273f51; color: white; border: 1px solid #7294aa; }
-.characters img { width: 100%; height: 90px; object-fit: cover; border-radius: 5px; }
+.characters img { width: 100%; height: 90px; object-fit: contain; border-radius: 5px; }
 .characters small { display: block; font-weight: 400; }
-.arena { position: relative; min-height: 170px; background-size: cover; background-position: center; border-radius: 8px; overflow: hidden; }
-.arena-flair { position: absolute; top: .35rem; left: .5rem; right: .5rem; margin: 0; padding: .3rem .5rem; border-radius: .4rem; background: #26153ddd; color: #fff0a5; font-weight: 800; text-align: center; }
-.fighters { min-height: 170px; display: flex; align-items: end; justify-content: space-around; background: #0006; }
-.fighter { text-align: center; font-weight: bold; text-shadow: 0 2px 4px #000; }
-.fighter img { display: block; width: 110px; height: 125px; object-fit: contain; }
-.fighter-attacking { animation: fighter-attack .45s ease-out; }
-.fighter-hit { animation: fighter-hit .45s ease-out; }
-.fighter-blocking { animation: fighter-block .45s ease-out; }
-@keyframes fighter-attack { 35% { transform: scale(1.09) translateY(-4px); } }
+/* La arena anima ilustraciones completas; no son sprites articulados. */
+.arena { position: relative; min-height: 250px; background-size: cover; background-position: center; border-radius: 8px; overflow: hidden; }
+.arena-flair { position: absolute; z-index: 3; top: .35rem; left: .5rem; right: .5rem; margin: 0; padding: .3rem .5rem; border-radius: .4rem; background: #26153ddd; color: #fff0a5; font-weight: 800; text-align: center; }
+.fighters { position: relative; min-height: 250px; display: flex; align-items: end; justify-content: space-around; background: linear-gradient(0deg, #080a17dd, #111b2b55 65%); }
+.fighters::before { content: 'VS'; position: absolute; inset: 30% 0 auto; text-align: center; color: #fff0a5; opacity: .7; font-size: clamp(2rem, 8vw, 4rem); font-weight: 900; font-style: italic; text-shadow: 0 0 18px #ee5d5d; pointer-events: none; }
+.fighter { position: relative; z-index: 1; text-align: center; font-weight: bold; text-shadow: 0 2px 4px #000; animation: fighter-idle 2.2s ease-in-out infinite; }
+.fighter img { display: block; width: 170px; height: 210px; object-fit: contain; filter: drop-shadow(0 8px 8px #0009); }
+.fighter:nth-child(2) img { transform: scaleX(-1); }
+.fighter span { display: block; padding: .2rem .4rem; border-radius: .4rem; background: #0a1021bf; }
+.fighter.fighter-attacking { animation: fighter-attack-left .45s ease-out; }
+.fighter:nth-child(2).fighter-attacking { animation: fighter-attack-right .45s ease-out; }
+.fighter.fighter-hit { animation: fighter-hit .45s ease-out; }
+.fighter.fighter-blocking { animation: fighter-block .45s ease-out; }
+@keyframes fighter-idle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes fighter-attack-left { 35% { transform: translate(22px, -6px) scale(1.09); } }
+@keyframes fighter-attack-right { 35% { transform: translate(-22px, -6px) scale(1.09); } }
 @keyframes fighter-hit { 35% { transform: translateX(7px); filter: brightness(1.5); } 70% { transform: translateX(-3px); } }
 @keyframes fighter-block { 35% { filter: drop-shadow(0 0 10px #80dfff); } }
 .powerups { display: flex; gap: .5rem; flex-wrap: wrap; }
@@ -58,12 +65,15 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .arena.fogged .fighters { filter: blur(3px); }
 .arena.ultimate-hit { animation: ultimate-flash .65s ease-out; }
 .arena.ultimate-hit.home-ultimate { animation: home-special .95s ease-out; }
+.arena.ultimate-hit::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(circle, #fff8 0%, #ffc96655 20%, transparent 65%); animation: special-burst .65s ease-out both; }
+@keyframes special-burst { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(2); } }
 .arena.home-finale { box-shadow: inset 0 0 0 4px #ffe28a, inset 0 0 30px #ce69df; }
 @keyframes ultimate-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 5px #ffe28a, 0 0 35px #db73ff; } }
 @keyframes home-special { 0%, 100% { box-shadow: inset 0 0 0 2px #ffe28a; } 40% { box-shadow: inset 0 0 0 5px #ffe28a, inset 0 0 45px #ce69df; } }
 @media (prefers-reduced-motion: reduce) { .arena.fogged .fighters { filter: none; opacity: .65; } .arena.ultimate-hit { animation: none; outline: 3px solid #ffe28a; } }
-body.reduce-effects .fighter, body.reduce-effects .arena.ultimate-hit { animation: none; }
-@media (prefers-reduced-motion: reduce) { .fighter-attacking, .fighter-hit, .fighter-blocking { animation: none; } }
+body.reduce-effects .fighter, body.reduce-effects .arena.ultimate-hit, body.reduce-effects .arena.ultimate-hit::after { animation: none !important; }
+body.reduce-effects .arena.ultimate-hit::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .fighter, .arena.ultimate-hit::after { animation: none !important; } .arena.ultimate-hit::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { .arena.ultimate-hit.home-ultimate { animation: none; outline: 3px solid #ffe28a; } }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 #question-progress { height: .55rem; }
