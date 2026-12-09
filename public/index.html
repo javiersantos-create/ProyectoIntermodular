@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/warmup-ui.js" defer></script>
+  <script src="/stage-effects.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -96,7 +97,7 @@
       <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
       <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button><p class="sound-status" role="status" aria-live="polite"></p>
       <p id="combat-connection" role="status" aria-live="polite" hidden></p>
-      <div id="arena" class="arena"><div id="fighters" class="fighters"></div></div>
+      <div id="arena" class="arena"><div id="fighters" class="fighters"></div><p id="arena-flair" class="arena-flair" role="status" aria-live="polite" hidden></p></div>
       <div id="health-bars"></div>
       <p id="combat-event" role="status" aria-live="polite"></p>
       <section aria-labelledby="power-title">

@@ -59,6 +59,7 @@ const declineRematch = document.querySelector('#rematch-decline');
 const characterSelect = document.querySelector('#character-select');
 const characterList = document.querySelector('#characters');
 const arena = document.querySelector('#arena');
+const arenaFlair = document.querySelector('#arena-flair');
 const fighters = document.querySelector('#fighters');
 const combatEvent = document.querySelector('#combat-event');
 const combatConnection = document.querySelector('#combat-connection');
@@ -70,6 +71,7 @@ const powerLabels = { shield: 'Escudo', lifesteal: 'Robo de vida', fog: 'Niebla'
 const powerDescriptions = { shield: 'Bloquea el siguiente golpe, incluso un especial.', lifesteal: 'El siguiente acierto recupera hasta 10 puntos de vida.', fog: 'Aplica niebla visual al escenario rival durante 2 segundos.' };
 let privateState = null, gameActive = false, fogTimer, ultimateTimer, combatEffectTimer;
 let characters = [];
+let activeStageUrl = null;
 const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
 let account = null;
@@ -196,7 +198,8 @@ function resetSession(text) {
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
-  gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit');
+  gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit', 'home-ultimate', 'home-finale');
+  activeStageUrl = null; arenaFlair.hidden = true; arenaFlair.textContent = '';
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; accountPanel.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
@@ -259,7 +262,10 @@ function showHealth(players) {
   });
 }
 function showArena(match) {
-  if (match.stageUrl) arena.style.backgroundImage = `url("${match.stageUrl}")`;
+  clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit', 'home-ultimate', 'home-finale');
+  arenaFlair.hidden = true; arenaFlair.textContent = '';
+  activeStageUrl = match.stageUrl || null;
+  arena.style.backgroundImage = activeStageUrl ? `url("${activeStageUrl}")` : '';
   fighters.replaceChildren();
   match.players.forEach((player) => {
     const character = characters.find((item) => item.id === player.characterId);
@@ -342,6 +348,7 @@ leaveLobby.addEventListener('click', () => {
 });
 socket.on('match:health', (state) => {
   showHealth(state.players);
+  const homeSpecial = state.ultimate && isHomeStage(state.players, state.attackerId, characters, activeStageUrl);
   if (state.damage > 0 || state.blocked) playTone(state.ultimate ? 'special' : 'hit');
   if (state.damage > 0 || state.blocked) {
     clearTimeout(combatEffectTimer);
@@ -352,9 +359,15 @@ socket.on('match:health', (state) => {
     figures.find(figure => figure.dataset.playerId !== state.attackerId)?.classList.add(state.blocked ? 'fighter-blocking' : 'fighter-hit');
     combatEffectTimer = setTimeout(() => figures.forEach(figure => figure.classList.remove('fighter-attacking', 'fighter-hit', 'fighter-blocking')), 550);
   }
-  if (state.ultimate) { clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit'); void arena.offsetWidth; arena.classList.add('ultimate-hit'); ultimateTimer = setTimeout(() => arena.classList.remove('ultimate-hit'), 650); }
+  if (state.ultimate) {
+    clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit', 'home-ultimate');
+    arenaFlair.hidden = true; arenaFlair.textContent = '';
+    void arena.offsetWidth; arena.classList.add('ultimate-hit');
+    if (homeSpecial) { arena.classList.add('home-ultimate'); arenaFlair.textContent = '¡Especial en su escenario!'; arenaFlair.hidden = false; }
+    ultimateTimer = setTimeout(() => { arena.classList.remove('ultimate-hit', 'home-ultimate'); arenaFlair.hidden = true; arenaFlair.textContent = ''; }, homeSpecial ? 950 : 650);
+  }
   const attacker = state.players.find((player) => player.id === state.attackerId);
-  if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
+  if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${homeSpecial ? '¡Especial en su escenario! ' : state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
 });
 socket.on('match:finished', (match) => {
   combatConnection.hidden = true; combatConnection.textContent = '';
@@ -365,6 +378,7 @@ socket.on('match:finished', (match) => {
   const winner = match.players.find((player) => player.id === match.winnerId);
   const reason = match.reason === 'ko' ? '¡K.O.! ' : match.reason === 'abandon' ? 'Abandono. ' : 'Tiempo agotado. ';
   matchResult.textContent = winner ? `${reason}Ganador: ${winner.name}${winner.id === myId ? ' (YO)' : ''}.` : `${reason}¡Empate!`;
+  if (winner && isHomeStage(match.players, winner.id, characters, activeStageUrl)) { arena.classList.add('home-finale'); matchResult.textContent += ' ¡Victoria en su escenario!'; }
   if (account && match.historySaved === false) matchResult.textContent += ' No se ha podido guardar el historial.';
   if (account && match.historySaved !== false) void loadHistory(account);
   summaryPlayers.replaceChildren();

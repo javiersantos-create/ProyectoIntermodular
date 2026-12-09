@@ -29,7 +29,8 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .characters button { padding: .4rem; text-align: center; background: #273f51; color: white; border: 1px solid #7294aa; }
 .characters img { width: 100%; height: 90px; object-fit: cover; border-radius: 5px; }
 .characters small { display: block; font-weight: 400; }
-.arena { min-height: 170px; background-size: cover; background-position: center; border-radius: 8px; overflow: hidden; }
+.arena { position: relative; min-height: 170px; background-size: cover; background-position: center; border-radius: 8px; overflow: hidden; }
+.arena-flair { position: absolute; top: .35rem; left: .5rem; right: .5rem; margin: 0; padding: .3rem .5rem; border-radius: .4rem; background: #26153ddd; color: #fff0a5; font-weight: 800; text-align: center; }
 .fighters { min-height: 170px; display: flex; align-items: end; justify-content: space-around; background: #0006; }
 .fighter { text-align: center; font-weight: bold; text-shadow: 0 2px 4px #000; }
 .fighter img { display: block; width: 110px; height: 125px; object-fit: contain; }
@@ -43,10 +44,14 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .powerups button { background: #d0b8ff; color: #1b1634; }
 .arena.fogged .fighters { filter: blur(3px); }
 .arena.ultimate-hit { animation: ultimate-flash .65s ease-out; }
+.arena.ultimate-hit.home-ultimate { animation: home-special .95s ease-out; }
+.arena.home-finale { box-shadow: inset 0 0 0 4px #ffe28a, inset 0 0 30px #ce69df; }
 @keyframes ultimate-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 5px #ffe28a, 0 0 35px #db73ff; } }
+@keyframes home-special { 0%, 100% { box-shadow: inset 0 0 0 2px #ffe28a; } 40% { box-shadow: inset 0 0 0 5px #ffe28a, inset 0 0 45px #ce69df; } }
 @media (prefers-reduced-motion: reduce) { .arena.fogged .fighters { filter: none; opacity: .65; } .arena.ultimate-hit { animation: none; outline: 3px solid #ffe28a; } }
 body.reduce-effects .fighter, body.reduce-effects .arena.ultimate-hit { animation: none; }
 @media (prefers-reduced-motion: reduce) { .fighter-attacking, .fighter-hit, .fighter-blocking { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .arena.ultimate-hit.home-ultimate { animation: none; outline: 3px solid #ffe28a; } }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 #question-progress { height: .55rem; }
 #question-progress.urgent { accent-color: #ff8678; }
