@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+class Element {
+  hidden = false; disabled = false; textContent = ''; className = ''; value: unknown; max: unknown; type = ''; src = ''; alt = '';
+  dataset: Record<string, string> = {}; style: Record<string, string> = {}; children: Element[] = []; offsetWidth = 0;
+  classes = new Set<string>();
+  classList = { add: (...values: string[]) => values.forEach(value => this.classes.add(value)), remove: (...values: string[]) => values.forEach(value => this.classes.delete(value)), toggle: (value: string, force?: boolean) => { const add = force ?? !this.classes.has(value); if (add) this.classes.add(value); else this.classes.delete(value); return add; } };
+  addEventListener() {} setAttribute() {} replaceChildren() { this.children = []; }
+  append(...children: Element[]) { this.children.push(...children); } appendChild(child: Element) { this.children.push(child); }
+  querySelector() { return new Element(); }
+  querySelectorAll(selector: string) { return selector === '.fighter' ? this.children.filter(child => child.className === 'fighter') : []; }
+}
+
+test('el especial y la victoria destacan solo en el escenario propio y se reinician', async () => {
+  const elements = new Map<string, Element>();
+  const get = (selector: string) => { if (!elements.has(selector)) elements.set(selector, new Element()); return elements.get(selector)!; };
+  get('#combat').hidden = true; get('#arena-flair').hidden = true;
+  const handlers = new Map<string, (value: any) => void>();
+  const socket = { connected: true, on: (event: string, handler: (value: any) => void) => handlers.set(event, handler), connect() { return this; }, disconnect() { return this; }, timeout() { return this; }, emit() {} };
+  const roster = [{ id: 'atlas', name: 'Atlas', category: 'Geografía', imageUrl: '/a.jpg', stageUrl: '/atlas' }, { id: 'lexia', name: 'Lexia', category: 'Literatura', imageUrl: '/b.jpg', stageUrl: '/lexia' }];
+  const document = { body: get('body'), querySelector: get, querySelectorAll: () => [], createElement: () => new Element(), addEventListener() {} };
+  const scope = vm.createContext({ document, window: {}, io: () => socket, createWarmupUI: () => ({ hide() {}, show() {} }), fetch: async (url: string) => ({ ok: true, json: async () => url === '/api/characters' ? roster : { user: null, guestTrialAvailable: true } }), sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, performance: { now: () => 0 }, setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {}, URLSearchParams, HTMLElement: Element });
+  vm.runInContext(readFileSync(path.resolve('public/stage-effects.js'), 'utf8'), scope);
+  vm.runInContext(readFileSync(path.resolve('public/app.js'), 'utf8'), scope);
+  await new Promise(resolve => setImmediate(resolve));
+  const players = [{ id: 'uno', name: 'Ana', characterId: 'atlas', health: 100, streak: 0 }, { id: 'dos', name: 'Pau', characterId: 'lexia', health: 50, streak: 0 }];
+  const emit = (event: string, value: unknown) => { const handler = handlers.get(event); assert.ok(handler, event); handler(value); };
+  emit('match:started', { stageUrl: '/atlas', players, durationMs: 180000 });
+  emit('match:health', { players, attackerId: 'uno', ultimate: true, damage: 25, blocked: false });
+  assert.equal(get('#arena').classes.has('home-ultimate'), true);
+  assert.equal(get('#arena-flair').hidden, false); assert.match(get('#arena-flair').textContent, /escenario/);
+  emit('match:finished', { players, winnerId: 'uno', reason: 'ko', stats: [], rematchAllowed: false });
+  assert.equal(get('#arena').classes.has('home-finale'), true); assert.match(get('#match-result').textContent, /Victoria en su escenario/);
+  emit('match:started', { stageUrl: '/lexia', players, durationMs: 180000 });
+  assert.equal(get('#arena').classes.has('home-finale'), false);
+  emit('match:health', { players, attackerId: 'uno', ultimate: true, damage: 25, blocked: false });
+  assert.equal(get('#arena').classes.has('home-ultimate'), false); assert.equal(get('#arena-flair').hidden, true);
+  emit('match:finished', { players, winnerId: 'uno', reason: 'ko', stats: [], rematchAllowed: false });
+  assert.equal(get('#arena').classes.has('home-finale'), false); assert.doesNotMatch(get('#match-result').textContent, /Victoria en su escenario/);
+});
