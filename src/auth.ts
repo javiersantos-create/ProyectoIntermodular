@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
-import { AccountStore } from './accounts';
+import { AccountStore, HistoryFilter } from './accounts';
 
 const COOKIE = 'trivia_session';
 const GUEST_COOKIE = 'trivia_guest';
@@ -47,7 +47,9 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
   app.get('/api/auth/history', (req, res) => {
     const user = accounts.session(readSessionCookie(req.headers.cookie));
     if (!user) return res.status(401).json({ error: 'Inicia sesión para ver tu historial.' });
-    res.json({ matches: accounts.matchHistory(user.id) });
+    const mode = req.query.mode ?? 'all', outcome = req.query.outcome ?? 'all';
+    if (typeof mode !== 'string' || !['all', 'bot', 'human'].includes(mode) || typeof outcome !== 'string' || !['all', 'win', 'loss', 'draw', 'cancelled'].includes(outcome)) return res.status(400).json({ error: 'Filtro de historial no válido.' });
+    res.json({ matches: accounts.matchHistory(user.id, { mode, outcome } as HistoryFilter), summary: accounts.matchSummary(user.id) });
   });
   app.post('/api/auth/register', async (req, res) => {
     if (limit(req, res)) return;

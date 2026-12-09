@@ -46,5 +46,8 @@ test('el resumen cuenta resultados y respuestas solo de la cuenta solicitada', a
   store.recordMatches([entry, { ...entry, outcome: 'loss', correct: 1, bestStreak: 1 }, { ...entry, userId: b.user.id, outcome: 'draw' }]);
   assert.deepEqual({ ...store.matchSummary(a.user.id) }, { total: 2, wins: 1, losses: 1, draws: 0, cancelled: 0, correct: 4, incorrect: 2, timeout: 2, bestStreak: 2 });
   assert.deepEqual({ ...store.matchSummary(b.user.id) }, { total: 1, wins: 0, losses: 0, draws: 1, cancelled: 0, correct: 3, incorrect: 1, timeout: 1, bestStreak: 2 });
+  assert.equal(store.matchHistory(a.user.id, { mode: 'human', outcome: 'win' }).length, 1);
+  assert.equal(store.matchHistory(a.user.id, { mode: 'bot', outcome: 'all' }).length, 0);
+  assert.equal(store.matchHistory(b.user.id, { mode: 'all', outcome: 'win' }).length, 0);
   store.close();
 });

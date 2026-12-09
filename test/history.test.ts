@@ -29,6 +29,11 @@ test('el resultado se guarda solo en la cuenta autenticada y su historial es pri
   assert.equal(history.matches[0].outcome, 'win'); assert.equal(history.matches[0].mode, 'bot');
   assert.equal(history.matches[0].correct, 1); assert.equal(history.matches[0].damageDealt, 100);
   assert.deepEqual((await get(bob)).matches, []);
+  const filtered = await fetch(`${url}/api/auth/history?mode=human&outcome=win`, { headers: { cookie: alice } });
+  const filteredBody = await filtered.json() as {matches: unknown[]; summary: {total: number; wins: number}};
+  assert.deepEqual(filteredBody.matches, []); assert.equal(filteredBody.summary.total, 1); assert.equal(filteredBody.summary.wins, 1);
+  assert.equal((await fetch(`${url}/api/auth/history?mode=desconocido`, { headers: { cookie: alice } })).status, 400);
+  assert.equal((await fetch(`${url}/api/auth/history?mode=bot&mode=human`, { headers: { cookie: alice } })).status, 400);
   await fetch(`${url}/api/auth/logout`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: alice }, body: '{}' });
   assert.equal((await fetch(`${url}/api/auth/history`, { headers: { cookie: alice } })).status, 401);
 });

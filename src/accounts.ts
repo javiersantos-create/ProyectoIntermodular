@@ -4,6 +4,7 @@ const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 export type Account = { id: string; username: string };
 export type MatchRecord = { userId: string; outcome: 'win' | 'loss' | 'draw' | 'cancelled'; reason: 'ko' | 'time' | 'abandon'; mode: 'bot' | 'human'; correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
+export type HistoryFilter = { mode: 'all' | 'bot' | 'human'; outcome: 'all' | MatchRecord['outcome'] };
 
 export function canonicalUsername(input: unknown): string | null {
   if (typeof input !== 'string') return null;
@@ -103,8 +104,10 @@ export class AccountStore {
       this.db.exec('COMMIT');
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
-  matchHistory(userId: string) {
-    return this.db.prepare('SELECT id, played_at AS playedAt, outcome, reason, mode, correct, incorrect, timeout, best_streak AS bestStreak, damage_dealt AS damageDealt FROM match_history WHERE user_id = ? ORDER BY played_at DESC, rowid DESC LIMIT 20').all(userId);
+  matchHistory(userId: string, filter: HistoryFilter = { mode: 'all', outcome: 'all' }) {
+    return this.db.prepare(`SELECT id, played_at AS playedAt, outcome, reason, mode, correct, incorrect, timeout, best_streak AS bestStreak, damage_dealt AS damageDealt
+      FROM match_history WHERE user_id = ? AND (? = 'all' OR mode = ?) AND (? = 'all' OR outcome = ?)
+      ORDER BY played_at DESC, rowid DESC LIMIT 20`).all(userId, filter.mode, filter.mode, filter.outcome, filter.outcome);
   }
   matchSummary(userId: string) {
     return this.db.prepare(`SELECT COUNT(*) AS total,
