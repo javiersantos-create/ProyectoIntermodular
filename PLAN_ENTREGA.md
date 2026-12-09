@@ -31,7 +31,7 @@ El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestr
 
 ## Funcionalidades y decisiones para contrastar con el diseño original
 
-- El documento original propone un choque de ataques simultáneos, un minijuego de espera, animaciones 2D detalladas, efectos especiales más elaborados y una presentación reforzada cuando el personaje juega en su escenario. La trivia de espera está conectada a la interfaz, pendiente de pruebas visuales; las demás propuestas no están terminadas en el prototipo actual.
+- El documento original propone un choque de ataques simultáneos, un minijuego de espera, animaciones 2D detalladas, efectos especiales más elaborados y una presentación reforzada cuando el personaje juega en su escenario. La trivia de espera está conectada a la interfaz y hay una primera presentación visual del especial y la victoria en escenario propio; ambas esperan pruebas visuales. El choque y las animaciones elaboradas siguen pendientes.
 - Se acordaron catalán, inglés, alemán y francés para después del castellano; están pendientes de implementar y revisar.
 - Los datos actuales usan SQLite local y el cliente usa HTML/CSS/JavaScript. El documento original planteaba Phaser, Capacitor, MongoDB, inicio de sesión con proveedores y generación de preguntas con IA; evaluar si forman parte del alcance de entrega antes de asumir una migración o costes.
 - Contrastar las reglas finales de comodines, choques y bonos de escenario con las decisiones posteriores y las pruebas. No dar por implementadas las propuestas que aún no estén en el código.
