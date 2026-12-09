@@ -30,6 +30,11 @@
       <div id="account-current" hidden>
         <p id="account-name"></p><button id="account-logout" type="button">Cerrar sesión</button>
         <section aria-labelledby="history-title"><h3 id="history-title">Tus últimas partidas</h3>
+          <p id="history-summary"></p>
+          <div class="history-filters">
+            <label for="history-mode">Modo</label><select id="history-mode"><option value="all">Todos</option><option value="human">Contra jugador</option><option value="bot">Contra IA</option></select>
+            <label for="history-outcome">Resultado</label><select id="history-outcome"><option value="all">Todos</option><option value="win">Victorias</option><option value="loss">Derrotas</option><option value="draw">Empates</option><option value="cancelled">Sin resultado</option></select>
+          </div>
           <button id="history-refresh" type="button">Actualizar historial</button>
           <p id="history-message" role="status" aria-live="polite"></p><ul id="history-list"></ul>
         </section>

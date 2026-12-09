@@ -11,6 +11,10 @@ const accountLogout = document.querySelector('#account-logout');
 const historyList = document.querySelector('#history-list');
 const historyMessage = document.querySelector('#history-message');
 const historyRefresh = document.querySelector('#history-refresh');
+const historySummary = document.querySelector('#history-summary');
+const historyMode = document.querySelector('#history-mode');
+const historyOutcome = document.querySelector('#history-outcome');
+let historyRequest = 0;
 const nameInput = document.querySelector('#name');
 const message = document.querySelector('#message');
 const list = document.querySelector('#players');
@@ -76,20 +80,28 @@ function showGuestTrial() {
 }
 
 function showAccount(user) {
+  historyRequest++;
   account = user; accountForm.hidden = !!user; accountCurrent.hidden = !user;
   accountName.textContent = user ? `Sesión iniciada: @${user.username}` : '';
   nameInput.readOnly = !!user; nameInput.value = user ? `@${user.username}` : '';
-  historyList.replaceChildren(); historyMessage.textContent = '';
+  historyList.replaceChildren(); historyMessage.textContent = ''; historySummary.textContent = '';
   if (user) void loadHistory(user);
 }
 async function loadHistory(user) {
+  const request = ++historyRequest;
   historyMessage.textContent = 'Cargando historial…';
+  historyList.replaceChildren();
   try {
-    const response = await fetch('/api/auth/history', { cache: 'no-store' });
+    const filter = new URLSearchParams({ mode: historyMode.value, outcome: historyOutcome.value });
+    const response = await fetch(`/api/auth/history?${filter}`, { cache: 'no-store' });
     if (!response.ok) throw new Error();
     const data = await response.json();
-    if (account?.id !== user.id) return;
+    if (account?.id !== user.id || request !== historyRequest) return;
     historyList.replaceChildren();
+    const summary = data.summary;
+    const answered = summary.correct + summary.incorrect + summary.timeout;
+    const accuracy = answered ? `${Math.round(summary.correct * 100 / answered)} %` : 'Sin respuestas';
+    historySummary.textContent = `Últimas ${summary.total} partidas guardadas: ${summary.wins} victorias · ${summary.losses} derrotas · ${summary.draws} empates · ${summary.cancelled} sin resultado. Precisión: ${accuracy} · Mejor racha: ${summary.bestStreak}.`;
     const outcomes = { win: 'Victoria', loss: 'Derrota', draw: 'Empate', cancelled: 'Sin resultado' };
     const reasons = { ko: 'K.O.', time: 'Tiempo', abandon: 'Abandono' };
     data.matches.forEach(match => {
@@ -98,10 +110,11 @@ async function loadHistory(user) {
       item.textContent = `${date} · ${outcomes[match.outcome] ?? 'Resultado desconocido'} · ${match.mode === 'bot' ? 'Contra IA' : 'Contra jugador'} · ${reasons[match.reason] ?? ''} · Aciertos: ${match.correct} · Fallos: ${match.incorrect} · Tiempo agotado: ${match.timeout} · Mejor racha: ${match.bestStreak} · Daño: ${match.damageDealt}`;
       historyList.appendChild(item);
     });
-    historyMessage.textContent = data.matches.length ? 'Se muestran hasta 20 partidas recientes.' : 'Todavía no tienes partidas guardadas.';
-  } catch { if (account?.id === user.id) historyMessage.textContent = 'No se pudo cargar el historial. Inténtalo de nuevo.'; }
+    historyMessage.textContent = data.matches.length ? 'Se muestran hasta 20 partidas que coinciden con los filtros.' : 'No hay partidas que coincidan con los filtros.';
+  } catch { if (account?.id === user.id && request === historyRequest) historyMessage.textContent = 'No se pudo cargar el historial. Inténtalo de nuevo.'; }
 }
 historyRefresh.addEventListener('click', () => { if (account) void loadHistory(account); });
+for (const filter of [historyMode, historyOutcome]) filter.addEventListener('change', () => { if (account) void loadHistory(account); });
 async function loadAccount() {
   try { const response = await fetch('/api/auth/me', { cache: 'no-store' }); if (!response.ok) throw new Error(); const state = await response.json(); guestTrialAvailable = state.guestTrialAvailable; showAccount(state.user); showGuestTrial(); return true; }
   catch { accountMessage.textContent = 'No se pudo comprobar la sesión. Recarga la página.'; return false; }
