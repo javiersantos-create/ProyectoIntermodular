@@ -44,6 +44,11 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
     }
     res.json({ user, guestTrialAvailable: guestTrial && !user ? accounts.guestTrialAvailable(guest) : null });
   });
+  app.get('/api/auth/history', (req, res) => {
+    const user = accounts.session(readSessionCookie(req.headers.cookie));
+    if (!user) return res.status(401).json({ error: 'Inicia sesión para ver tu historial.' });
+    res.json({ matches: accounts.matchHistory(user.id) });
+  });
   app.post('/api/auth/register', async (req, res) => {
     if (limit(req, res)) return;
     try {

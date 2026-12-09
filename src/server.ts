@@ -15,7 +15,7 @@ type Powerup = 'shield' | 'lifesteal' | 'fog';
 type BotLevel = 'easy' | 'normal' | 'hard';
 type MatchStats = { correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
 const emptyStats = (): MatchStats => ({ correct: 0, incorrect: 0, timeout: 0, bestStreak: 0, damageDealt: 0 });
-type Player = { id: string; name: string; secret: string; guestToken: string | null; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; stats: MatchStats; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
+type Player = { id: string; name: string; secret: string; accountId: string | null; guestToken: string | null; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; stats: MatchStats; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
 type Config = { accountDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
@@ -106,8 +106,8 @@ export function createGameServer(options: Config = {}) {
     offerDeadline = performance.now() + offerMs;
     offerTimer = setTimeout(() => { if (phase === 'waiting' && players.size === 1 && human.socketId) send(human.id, 'match:offer-bot'); }, offerMs);
   };
-  const createPlayer = (name: string, socketId: string | null, botLevel: BotLevel | null, guestToken: string | null = null): Player => ({
-    id: randomUUID(), name, secret: botLevel ? '' : randomBytes(32).toString('hex'), guestToken, socketId, botLevel,
+  const createPlayer = (name: string, socketId: string | null, botLevel: BotLevel | null, guestToken: string | null = null, accountId: string | null = null): Player => ({
+    id: randomUUID(), name, secret: botLevel ? '' : randomBytes(32).toString('hex'), accountId, guestToken, socketId, botLevel,
     health: 100, characterId: botLevel ? characters[randomInt(characters.length)].id : null, streak: 0, stats: emptyStats(),
     difficulty: 1, categoryOrder: [], lastQuestionId: null, usedQuestions: new Set(), inventory: [], shield: false, lifesteal: false,
     fogUntil: 0, completed: new Set(), specialtyCorrect: 0, ultimateUsed: false,
@@ -136,7 +136,11 @@ export function createGameServer(options: Config = {}) {
     const rematchAllowed = ![...players.values()].some(p => p.guestToken);
     if (bot && rematchAllowed) votes.add(bot.id);
     const stats = [...players.values()].map((p) => ({ id: p.id, ...p.stats }));
-    broadcast('match:finished', { reason, winnerId, players: score, stats, rematchMs, rematchAllowed });
+    let historySaved = true;
+    try {
+      accounts.recordMatches([...players.values()].flatMap(p => p.accountId ? [{ userId: p.accountId, outcome: winnerId === null ? (reason === 'abandon' ? 'cancelled' as const : 'draw' as const) : (winnerId === p.id ? 'win' as const : 'loss' as const), reason, mode: bot ? 'bot' as const : 'human' as const, ...p.stats }] : []));
+    } catch { historySaved = false; console.error('No se pudo guardar el historial de la partida.'); }
+    broadcast('match:finished', { reason, winnerId, players: score, stats, rematchMs, rematchAllowed, historySaved });
     if (bot && rematchAllowed) broadcast('rematch:status', { accepted: [...votes] });
     rematchTimer = setTimeout(() => closeSession('El tiempo para la revancha terminó. Vuelve al menú.'), rematchMs);
   };
@@ -295,7 +299,7 @@ export function createGameServer(options: Config = {}) {
       if (findSocket(socket.id)) return ack({ ok: false, error: 'Ya estás en la sala.' });
       const request = typeof rawName === 'string' ? { name: rawName, mode: 'online', botLevel: 'normal' } : rawName;
       if (!request || typeof request !== 'object') return ack({ ok: false, error: 'Escribe un nombre válido.' });
-      const { name: proposedName, mode = 'online', botLevel = 'normal', guestToken = null } = request as { name?: unknown; mode?: unknown; botLevel?: unknown; guestToken?: string | null };
+      const { name: proposedName, mode = 'online', botLevel = 'normal', guestToken = null, accountId = null } = request as { name?: unknown; mode?: unknown; botLevel?: unknown; guestToken?: string | null; accountId?: string | null };
       if (typeof proposedName !== 'string') return ack({ ok: false, error: 'Escribe un nombre válido.' });
       if (/[\p{Cc}\p{Cf}]/u.test(proposedName)) return ack({ ok: false, error: 'El nombre contiene caracteres no permitidos.' });
       if (mode !== 'online' && mode !== 'bot') return ack({ ok: false, error: 'Selecciona un modo válido.' });
@@ -304,7 +308,7 @@ export function createGameServer(options: Config = {}) {
       if (name.length < 2 || name.length > (name.startsWith('@') ? 21 : 20) || /[\u0000-\u001f\u007f]/.test(name)) return ack({ ok: false, error: 'El nombre debe tener entre 2 y 20 caracteres.' });
       if (players.size >= 2 || phase !== 'waiting' || (mode === 'bot' && players.size !== 0)) return ack({ ok: false, error: 'La sala está ocupada. Inténtalo cuando termine la partida.' });
       if ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return ack({ ok: false, error: 'Ese nombre ya está en uso.' });
-      const player = createPlayer(name, socket.id, null, guestToken);
+      const player = createPlayer(name, socket.id, null, guestToken, accountId);
       players.set(player.id, player);
       if (mode === 'bot' && isBotLevel(botLevel)) addBot(botLevel); else if (players.size === 2) cancelOffer();
       ack({ ok: true, id: player.id, secret: player.secret }); publishPlayers();
@@ -437,7 +441,7 @@ export function createGameServer(options: Config = {}) {
       const target = room;
       const binding = target.attach(socket);
       attachments.set(socket.id, { room: target, detach: binding.detach });
-      const normalized = { ...data, guestToken, name: user ? `@${user.username}` : data.name, mode: mode === 'bot' ? 'bot' : 'online' };
+      const normalized = { ...data, guestToken, accountId: user?.id ?? null, name: user ? `@${user.username}` : data.name, mode: mode === 'bot' ? 'bot' : 'online' };
       binding.join(normalized, (result: { ok: boolean; secret?: string }) => {
         if (!result.ok) { releaseSocket(socket.id); if (target.isEmpty()) forgetRoom(target); return ack(result); }
         if (result.secret) secretRooms.set(result.secret, target);
