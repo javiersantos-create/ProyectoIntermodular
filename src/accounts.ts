@@ -106,5 +106,13 @@ export class AccountStore {
   matchHistory(userId: string) {
     return this.db.prepare('SELECT id, played_at AS playedAt, outcome, reason, mode, correct, incorrect, timeout, best_streak AS bestStreak, damage_dealt AS damageDealt FROM match_history WHERE user_id = ? ORDER BY played_at DESC, rowid DESC LIMIT 20').all(userId);
   }
+  matchSummary(userId: string) {
+    return this.db.prepare(`SELECT COUNT(*) AS total,
+      COALESCE(SUM(outcome = 'win'), 0) AS wins, COALESCE(SUM(outcome = 'loss'), 0) AS losses,
+      COALESCE(SUM(outcome = 'draw'), 0) AS draws, COALESCE(SUM(outcome = 'cancelled'), 0) AS cancelled,
+      COALESCE(SUM(correct), 0) AS correct, COALESCE(SUM(incorrect), 0) AS incorrect,
+      COALESCE(SUM(timeout), 0) AS timeout, COALESCE(MAX(best_streak), 0) AS bestStreak
+      FROM match_history WHERE user_id = ?`).get(userId);
+  }
   close(): void { this.db.close(); }
 }

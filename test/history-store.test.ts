@@ -36,3 +36,15 @@ test('si una inserción es inválida, se revierte el historial de ambos jugadore
   assert.deepEqual(store.matchHistory(user.user.id), []);
   store.close();
 });
+
+test('el resumen cuenta resultados y respuestas solo de la cuenta solicitada', async () => {
+  const store = new AccountStore(':memory:');
+  const a = await store.register('luchadora', 'contraseña segura 123');
+  const b = await store.register('luchador', 'contraseña segura 456');
+  assert.ok(a.ok && b.ok);
+  const entry: MatchRecord = { userId: a.user.id, outcome: 'win', reason: 'ko', mode: 'human', correct: 3, incorrect: 1, timeout: 1, bestStreak: 2, damageDealt: 30 };
+  store.recordMatches([entry, { ...entry, outcome: 'loss', correct: 1, bestStreak: 1 }, { ...entry, userId: b.user.id, outcome: 'draw' }]);
+  assert.deepEqual({ ...store.matchSummary(a.user.id) }, { total: 2, wins: 1, losses: 1, draws: 0, cancelled: 0, correct: 4, incorrect: 2, timeout: 2, bestStreak: 2 });
+  assert.deepEqual({ ...store.matchSummary(b.user.id) }, { total: 1, wins: 0, losses: 0, draws: 1, cancelled: 0, correct: 3, incorrect: 1, timeout: 1, bestStreak: 2 });
+  store.close();
+});
