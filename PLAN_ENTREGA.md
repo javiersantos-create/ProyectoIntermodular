@@ -18,7 +18,7 @@ El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestr
 ## Prioridad 1: hacer una entrega demostrable
 
 1. Probar en navegador real el registro, la partida de invitado, el modo IA, las salas por código, la reconexión, la revancha y el historial. Comprobar dos jugadores y móviles horizontales; anotar y corregir fallos.
-2. Revisar la lectura y exactitud de las 88 preguntas, sus respuestas y niveles. Ampliar el banco si durante las pruebas se repite demasiado.
+2. Revisar la lectura y exactitud de las 128 preguntas, sus respuestas y niveles. Ampliar el banco si durante las pruebas se repite demasiado.
 3. Probar el equilibrio de daño, rachas, escudos, duración y frecuencia real del ataque especial. El ajuste de rotación permite cargarlo con nueve aciertos consecutivos en el escenario controlado, pero no garantiza su frecuencia en partidas reales.
 4. Preparar instrucciones de instalación y demostración reproducibles, junto con una copia segura de la base de datos si se necesitan cuentas de prueba persistentes.
 5. Revisar con el equipo qué trabajo debe integrarse en `main` y qué cambios pertenecen a `Xavier`. Antes de cambiar, comprobar el estado de cada rama y sus cambios; actualmente `main` y `Xavier` locales están en el commit inicial y solo `Santos` figura como rama remota conocida.
