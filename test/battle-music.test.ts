@@ -6,9 +6,10 @@ import vm from 'node:vm';
 test('la música se activa solo bajo demanda, acelera y se detiene al pausar o desactivar', async () => {
   const timers = new Map<number, { callback: () => void; delay: number }>();
   let id = 0, notes = 0, contexts = 0;
+  let audio: Audio | undefined;
   class Audio {
-    state = 'running'; currentTime = 0; destination = {};
-    constructor() { contexts++; }
+    state = 'running'; currentTime = 0; destination = {}; onstatechange?: () => void;
+    constructor() { contexts++; audio = this; }
     async resume() {}
     createOscillator() { return { type: '', frequency: { setValueAtTime() {} }, connect() {}, disconnect() {}, start() { notes++; }, stop() {}, onended: null }; }
     createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, disconnect() {} }; }
@@ -24,9 +25,15 @@ test('la música se activa solo bajo demanda, acelera y se detiene al pausar o d
   music.setHealth([{ health: 25 }, { health: 90 }]); assert.equal(tick(), 230);
   music.setHealth([{ health: 100 }]); music.setRemaining(60000); assert.equal(tick(), 300);
   music.setRemaining(30000); assert.equal(tick(), 230);
+  assert.ok(audio); audio.state = 'suspended'; audio.onstatechange!(); assert.equal(timers.size, 0);
+  const interruptedNotes = notes; audio.state = 'running'; audio.onstatechange!();
+  assert.equal(notes, interruptedNotes + 1); assert.equal(timers.size, 1);
+  audio.onstatechange!(); assert.equal(timers.size, 1, 'no duplica el bucle');
   music.setActive(false); assert.equal(timers.size, 0);
   const before = notes; music.setActive(true); assert.equal(notes, before + 1);
   assert.equal(await music.setEnabled(false), false); assert.equal(timers.size, 0);
+  audio.state = 'suspended'; audio.onstatechange!(); audio.state = 'running'; audio.onstatechange!();
+  assert.equal(timers.size, 0, 'no reanuda si la música fue desactivada');
 });
 
 test('la música informa del fallo si no hay audio o el navegador lo bloquea', async () => {

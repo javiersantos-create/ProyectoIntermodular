@@ -17,11 +17,17 @@
         timer = setTimeout(playBeat, delay());
       } catch { stop(); }
     }
-    function sync() { if (enabled && active && timer === undefined) playBeat(); else if (!enabled || !active) stop(); }
+    function sync() {
+      if (!enabled || !active || !context || context.state !== 'running') { stop(); return; }
+      if (timer === undefined) playBeat();
+    }
     async function setEnabled(value) {
       if (!value) { enabled = false; stop(); return false; }
       if (!Audio) throw new Error('Audio no disponible');
-      context = context || new Audio();
+      if (!context) {
+        context = new Audio();
+        context.onstatechange = sync;
+      }
       await context.resume();
       if (context.state !== 'running') throw new Error('Audio bloqueado');
       enabled = true; sync(); return true;
