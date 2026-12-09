@@ -39,3 +39,5 @@ Instala Node.js y un gestor de paquetes compatible con npm. En esta carpeta, eje
 Para probar desde otro dispositivo en la misma red, usa la dirección local del ordenador y el puerto 3000; el cortafuegos debe permitir la conexión. No publiques este prototipo directamente en Internet.
 
 `npm run check` revisa los tipos y `npm test` ejecuta las pruebas automáticas de la sala, las reglas y el rival simulado. En combate se permite recuperar la sesión desde la misma pestaña durante los 10 segundos de reconexión; si el servidor se reinicia, la sesión se pierde.
+
+Al cerrar Socket.IO de forma controlada, se cancelan los temporizadores de las salas antes de cerrar la base de datos. Una partida que se interrumpe por el cierre no se termina ni se guarda como resultado; si una prueba de invitado ya había comenzado, se considera utilizada. Esto no añade un protocolo de apagado para señales del sistema ni sustituye las copias de seguridad de la base o la protección ante caídas inesperadas.
