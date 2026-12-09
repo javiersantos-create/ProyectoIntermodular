@@ -74,6 +74,36 @@ const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
 let account = null;
 let guestTrialAvailable = null;
+let soundEnabled = false, audioContext = null;
+
+function renderSound(message = '') {
+  document.querySelectorAll('.sound-toggle').forEach(button => { button.setAttribute('aria-pressed', String(soundEnabled)); button.textContent = `Sonido: ${soundEnabled ? 'activado' : 'desactivado'}`; });
+  document.querySelectorAll('.sound-status').forEach(status => { status.textContent = message; });
+}
+document.querySelectorAll('.sound-toggle').forEach(button => button.addEventListener('click', async () => {
+  const buttons = document.querySelectorAll('.sound-toggle'); buttons.forEach(item => { item.disabled = true; });
+  try {
+    if (soundEnabled) { soundEnabled = false; if (audioContext) await audioContext.suspend(); renderSound(); return; }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) throw new Error('Audio no disponible');
+    audioContext = audioContext || new Audio();
+    await audioContext.resume();
+    if (audioContext.state !== 'running') throw new Error('Audio bloqueado');
+    soundEnabled = true; renderSound();
+  } catch { soundEnabled = false; renderSound('El sonido no está disponible en este navegador.'); }
+  finally { buttons.forEach(item => { item.disabled = false; }); }
+}));
+function playTone(kind) {
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return;
+  try {
+    const oscillator = audioContext.createOscillator(), gain = audioContext.createGain(), now = audioContext.currentTime;
+    oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(kind === 'correct' ? 660 : kind === 'incorrect' ? 220 : kind === 'special' ? 440 : 330, now);
+    oscillator.frequency.exponentialRampToValueAtTime(kind === 'correct' ? 880 : kind === 'incorrect' ? 160 : kind === 'special' ? 880 : 190, now + .12);
+    gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(.04, now + .01); gain.gain.exponentialRampToValueAtTime(.0001, now + .14);
+    oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.start(now); oscillator.stop(now + .15);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+  } catch { /* El combate sigue funcionando si el navegador bloquea audio. */ }
+}
 
 document.querySelectorAll('.effects-toggle').forEach(button => button.addEventListener('click', () => {
   const enabled = document.body.classList.toggle('reduce-effects') === false;
@@ -300,6 +330,7 @@ leaveLobby.addEventListener('click', () => {
 });
 socket.on('match:health', (state) => {
   showHealth(state.players);
+  if (state.damage > 0 || state.blocked) playTone(state.ultimate ? 'special' : 'hit');
   if (state.damage > 0 || state.blocked) {
     clearTimeout(combatEffectTimer);
     const figures = [...fighters.querySelectorAll('.fighter')];
@@ -408,6 +439,7 @@ document.addEventListener('keydown', (event) => {
   if (option && !option.disabled) { event.preventDefault(); option.click(); }
 });
 socket.on('quiz:result', (result) => {
+  playTone(result.outcome === 'correct' ? 'correct' : 'incorrect');
   clearInterval(interval); timerText.textContent = ''; questionProgress.value = 0; questionProgress.classList.remove('urgent');
   answers.querySelectorAll('button').forEach((button) => {
     button.disabled = true;

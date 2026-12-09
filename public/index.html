@@ -17,6 +17,7 @@
     <h1>Combate de prueba</h1>
     <p>Entra con un nombre para enfrentarte a otro jugador.</p>
     <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
+    <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button><p class="sound-status" role="status" aria-live="polite"></p>
     <section id="account-panel" aria-labelledby="account-title">
       <h2 id="account-title">Tu cuenta</h2>
       <p class="note">Puedes iniciar una partida de prueba como invitado. Para jugar después, crea una cuenta o inicia sesión. Los usuarios registrados se muestran con @.</p>
@@ -82,6 +83,7 @@
     <section id="combat" hidden aria-labelledby="combat-title">
       <h2 id="combat-title">Combate <span id="match-timer"></span></h2>
       <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
+      <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button><p class="sound-status" role="status" aria-live="polite"></p>
       <p id="combat-connection" role="status" aria-live="polite" hidden></p>
       <div id="arena" class="arena"><div id="fighters" class="fighters"></div></div>
       <div id="health-bars"></div>
