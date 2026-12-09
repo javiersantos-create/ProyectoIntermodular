@@ -43,6 +43,10 @@ test('el especial y la victoria destacan solo en el escenario propio y se reinic
   emit('match:health', { players, attackerId: 'uno', ultimate: true, damage: 25, blocked: false });
   assert.equal(get('#arena').classes.has('home-ultimate'), false); assert.equal(get('#arena-flair').hidden, true);
   emit('match:finished', { players, winnerId: 'uno', reason: 'ko', stats: [], rematchAllowed: false });
-  emit('disconnect', undefined); assert.equal(guideCloses, 5, 'cierra la guía al perder la conexión');
+  emit('match:paused', { message: 'El rival se ha desconectado.' });
+  assert.equal(guideCloses, 5, 'cierra la guía si el rival se desconecta');
+  assert.equal(get('#combat-connection').hidden, false);
+  assert.match(get('#combat-connection').textContent, /El rival se ha desconectado/);
+  emit('disconnect', undefined); assert.equal(guideCloses, 6, 'cierra la guía al perder la conexión propia');
   assert.equal(get('#arena').classes.has('home-finale'), false); assert.doesNotMatch(get('#match-result').textContent, /Victoria en su escenario/);
 });

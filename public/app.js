@@ -333,7 +333,7 @@ socket.on('match:resumed', (match) => {
   const update = () => { const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000)); matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
   update(); matchInterval = setInterval(update, 250);
 });
-socket.on('match:paused', (state) => { gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; combatConnection.textContent = `${state.message} El tiempo de combate sigue contando.`; combatConnection.hidden = false; });
+socket.on('match:paused', (state) => { gameGuide.close(); gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; combatConnection.textContent = `${state.message} El tiempo de combate sigue contando.`; combatConnection.hidden = false; });
 socket.on('match:offer-bot', () => { if (myId && !gameActive) botOffer.hidden = false; });
 socket.on('match:offer-cancelled', () => { botOffer.hidden = true; acceptBot.disabled = false; });
 acceptBot.addEventListener('click', () => {
