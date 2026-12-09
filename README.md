@@ -43,3 +43,9 @@ Para probar desde otro dispositivo en la misma red, usa la dirección local del 
 Al cerrar Socket.IO de forma controlada, se cancelan los temporizadores de las salas antes de cerrar la base de datos. El arranque normal también solicita ese cierre al recibir Ctrl+C (SIGINT) o SIGTERM. Una partida que se interrumpe por el cierre no se termina ni se guarda como resultado; si una prueba de invitado ya había comenzado, se considera utilizada. Esto no sustituye las copias de seguridad ni garantiza la recuperación ante cortes de corriente, cierres forzados o caídas inesperadas.
 
 De forma opcional, `TRIVIA_DATA_DIR` permite elegir la carpeta de la base de datos y `PORT` el puerto; `PORT=0` solicita un puerto libre y se muestra el puerto elegido. La carpeta alternativa puede estar fuera de `data/`: comprueba que la base y sus copias no se incluyan en Git.
+
+## Copia de seguridad local
+
+Con Node.js 24 y las dependencias instaladas, ejecuta `pnpm backup /ruta/absoluta/a/carpeta-existente`. El destino debe estar fuera del proyecto y de la carpeta de datos. El comando usa la base de `data/accounts.sqlite` o la carpeta indicada por `TRIVIA_DATA_DIR`. Obtiene una instantánea con SQLite, comprueba su integridad, crea un archivo nuevo sin sobrescribir otros y aplica permisos locales 600 cuando el sistema de archivos los respeta. Requiere que el destino admita enlaces físicos; si no, informa del error.
+
+La copia contiene datos privados de cuentas, sesiones e historial: guárdala en un lugar privado, mantenla fuera de Git y protégela también en el destino. Los permisos no cifran la copia. Comprueba periódicamente su recuperación en una carpeta y base de pruebas aisladas. No se incluye un comando de restauración automática: sustituir una base real puede perder cambios recientes y reactivar sesiones antiguas, por lo que requiere detener el servicio y preparar un procedimiento seguro. La herramienta no hace copias automáticas ni sustituye una copia externa.
