@@ -6,6 +6,7 @@
   <title>Trivia Fighter - Sala de prueba</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/warmup-ui.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -70,6 +71,16 @@
       <h2 id="character-title">Elige tu personaje</h2>
       <p>Tu especialidad añade 2 puntos de daño a los aciertos de su categoría.</p>
       <div id="characters" class="characters"></div>
+    </section>
+    <section id="warmup" class="warmup-panel" hidden aria-labelledby="warmup-heading">
+      <h2 id="warmup-heading">Trivia mientras esperas</h2>
+      <p class="note">Practica sin afectar a tu combate. Tienes diez segundos por pregunta.</p>
+      <p id="warmup-category" class="eyebrow"></p>
+      <h3 id="warmup-question"></h3>
+      <p id="warmup-timer"></p>
+      <div id="warmup-answers" class="answers"></div>
+      <p id="warmup-result" role="status" aria-live="polite"></p>
+      <button id="warmup-next" type="button">Empezar trivia</button>
     </section>
     <section id="bot-offer" hidden aria-labelledby="bot-offer-title">
       <h2 id="bot-offer-title">¿Quieres jugar mientras esperas?</h2>

@@ -75,6 +75,12 @@ let resumeSecret = sessionStorage.getItem(secretKey);
 let account = null;
 let guestTrialAvailable = null;
 let soundEnabled = false, audioContext = null;
+const warmupUI = createWarmupUI(socket, {
+  panel: document.querySelector('#warmup'), category: document.querySelector('#warmup-category'),
+  question: document.querySelector('#warmup-question'), timer: document.querySelector('#warmup-timer'),
+  answers: document.querySelector('#warmup-answers'), result: document.querySelector('#warmup-result'),
+  next: document.querySelector('#warmup-next'),
+});
 
 function renderSound(message = '') {
   document.querySelectorAll('.sound-toggle').forEach(button => { button.setAttribute('aria-pressed', String(soundEnabled)); button.textContent = `Sonido: ${soundEnabled ? 'activado' : 'desactivado'}`; });
@@ -184,6 +190,7 @@ accountLogout.addEventListener('click', async () => {
 });
 
 function resetSession(text) {
+  warmupUI.hide();
   document.body.classList.remove('in-combat');
   clearInterval(interval); clearInterval(matchInterval); clearInterval(rematchInterval); rematchTimer.textContent = '';
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
@@ -274,10 +281,13 @@ async function loadCharacters() {
       const category = document.createElement('small'); category.textContent = character.category;
       choice.append(img, label, category);
       choice.addEventListener('click', () => {
+        const selectingPlayer = myId;
         characterList.querySelectorAll('button').forEach((button) => { button.disabled = true; });
         socket.timeout(5000).emit('character:select', character.id, (error, result) => {
+          if (!selectingPlayer || myId !== selectingPlayer || gameActive || !combat.hidden || !socket.connected) return;
           if (error || !result.ok) { message.textContent = error ? 'No se pudo elegir. Inténtalo otra vez.' : result.error; characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; }); return; }
           characterSelect.hidden = true; message.textContent = `Has elegido a ${character.name}. Esperando al rival…`;
+          warmupUI.show();
         });
       });
       characterList.appendChild(choice);
@@ -287,6 +297,7 @@ async function loadCharacters() {
 }
 const charactersReady = loadCharacters();
 socket.on('match:started', (match) => {
+  warmupUI.hide();
   clearInterval(rematchInterval); rematchTimer.textContent = '';
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.add('in-combat');
@@ -302,6 +313,7 @@ socket.on('match:started', (match) => {
   update(); matchInterval = setInterval(update, 250);
 });
 socket.on('match:resumed', (match) => {
+  warmupUI.hide();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.add('in-combat');
   gameActive = true; renderPowers();
@@ -403,6 +415,7 @@ socket.on('connect', async () => {
   });
 });
 socket.on('disconnect', () => {
+  warmupUI.hide();
   gameActive = false; renderPowers();
   clearInterval(interval); quiz.hidden = true; button.disabled = true;
   message.textContent = 'Conexión perdida. Intentando volver a la partida…';
