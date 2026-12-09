@@ -40,6 +40,10 @@ test('la guía bloquea atajos y las respuestas vencidas no se envían', async ()
   guide.close(); keyboard(event);
   const answers = emitted.filter(item => item.event === 'quiz:answer');
   assert.equal(answers.length, 1); assert.equal(answers[0].data.index, 0); assert.equal(answers[0].data.token, 'pregunta');
+  assert.match(get('#result').textContent, /Comprobando respuesta/);
+  now = 10000; [...timers.values()].forEach(callback => callback());
+  assert.match(get('#result').textContent, /Comprobando respuesta/, 'no muestra tiempo agotado tras enviar a tiempo');
+  now = 0;
   socketEvents.get('quiz:question')!({ token: 'segunda', text: '¿Otra?', category: 'Arte', difficulty: 1, durationMs: 10000, options: ['A', 'B', 'C', 'D'] });
   now = 10000; [...timers.values()].forEach(callback => callback());
   assert.ok(get('#answers').children.every(button => button.disabled));

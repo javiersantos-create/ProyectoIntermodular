@@ -462,6 +462,8 @@ socket.on('quiz:question', (question) => {
     const option = document.createElement('button'); option.type = 'button'; option.textContent = `${index + 1}. ${text}`; option.dataset.answer = text;
     option.addEventListener('click', () => {
       if (performance.now() >= end) { update(); return; }
+      clearInterval(interval);
+      resultText.textContent = 'Comprobando respuesta…';
       option.classList.add('answer-selected');
       answers.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       socket.emit('quiz:answer', { token: question.token, index });
