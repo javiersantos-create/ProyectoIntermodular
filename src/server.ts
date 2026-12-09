@@ -151,7 +151,8 @@ export function createGameServer(options: Config = {}) {
     const index = positions.get(id) ?? 0;
     const specialty = characters.find((c) => c.id === player.characterId)!.category;
     const inFinalStage = player.completed.size === 7 && player.specialtyCorrect < 2;
-    const selectedCategory = inFinalStage ? specialty : player.categoryOrder[index % player.categoryOrder.length];
+    const regularCategories = player.categoryOrder.filter(category => category !== specialty);
+    const selectedCategory = inFinalStage ? specialty : regularCategories[index % regularCategories.length];
     const pool = questions.filter((q) => q.category === selectedCategory && q.difficulty === player.difficulty);
     if (!pool.length) return closeSession('El banco de preguntas está incompleto para este nivel y categoría.');
     const question = selectQuestion(pool, player.usedQuestions, player.lastQuestionId);
