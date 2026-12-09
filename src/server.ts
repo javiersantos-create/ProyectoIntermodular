@@ -6,6 +6,7 @@ import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { questions, Question } from './questions';
 import { selectQuestion } from './question-selection';
+import { Warmup } from './warmup';
 import { characters } from './characters';
 import { AccountStore } from './accounts';
 import { installAuth, readSessionCookie, readGuestCookie } from './auth';
@@ -75,6 +76,7 @@ export function createGameServer(options: Config = {}) {
   const reconnectMs = options.reconnectMs ?? 10_000, rematchMs = options.rematchMs ?? 15_000;
   const offerMs = options.offerMs ?? 20_000;
   const players = new Map<string, Player>();
+  const warmups = new Map<string, Warmup>();
   const rounds = new Map<string, { token: string; question: Question; correctIndex: number; deadline: number; timer: ReturnType<typeof setTimeout> }>();
   const scheduled = new Map<string, ReturnType<typeof setTimeout>>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -126,7 +128,7 @@ export function createGameServer(options: Config = {}) {
     clearQuestions(); clearTimeout(matchTimer); clearTimeout(rematchTimer); cancelOffer();
     for (const p of players.values()) clearTimeout(p.reconnectTimer);
     broadcast('session:closed', { reason });
-    players.clear(); positions.clear(); votes.clear(); phase = 'waiting'; forgetRoom(room);
+    players.clear(); warmups.clear(); positions.clear(); votes.clear(); phase = 'waiting'; forgetRoom(room);
   };
   const finishMatch = (reason: 'ko' | 'time' | 'abandon', forcedWinner?: string | null) => {
     if (phase !== 'playing') return;
@@ -184,7 +186,7 @@ export function createGameServer(options: Config = {}) {
     if (players.size !== 2 || [...players.values()].some((p) => !isConnected(p) || !p.characterId)) return;
     const guestTokens = [...players.values()].flatMap(p => p.guestToken ? [p.guestToken] : []);
     if (guestTokens.length && !accounts.consumeGuestTrials(guestTokens)) return closeSession('La prueba de invitado ya se ha utilizado. Inicia sesión o crea una cuenta.');
-    clearTimeout(rematchTimer); cancelOffer(); clearQuestions(); positions.clear(); votes.clear();
+    clearTimeout(rematchTimer); cancelOffer(); clearQuestions(); warmups.clear(); positions.clear(); votes.clear();
     const categoryNames = [...new Set(questions.map((question) => question.category))];
     let firstCategory: string | undefined;
     for (const p of players.values()) {
@@ -314,8 +316,23 @@ export function createGameServer(options: Config = {}) {
       if ([...players.values()].some((p) => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return ack({ ok: false, error: 'Ese nombre ya está en uso.' });
       const player = createPlayer(name, socket.id, null, guestToken, accountId);
       players.set(player.id, player);
+      warmups.set(player.id, new Warmup(questions, { orderAnswers: options.orderAnswers }));
       if (mode === 'bot' && isBotLevel(botLevel)) addBot(botLevel); else if (players.size === 2) cancelOffer();
       ack({ ok: true, id: player.id, secret: player.secret }); publishPlayers();
+    });
+    register('warmup:next', (ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      const player = findSocket(socket.id);
+      const warmup = player && phase === 'waiting' ? warmups.get(player.id) : undefined;
+      if (!warmup) return ack({ ok: false, error: 'La trivia de espera no está disponible.' });
+      ack(warmup.next());
+    });
+    register('warmup:answer', (data: unknown, ack: unknown) => {
+      if (typeof ack !== 'function') return;
+      const player = findSocket(socket.id);
+      const warmup = player && phase === 'waiting' ? warmups.get(player.id) : undefined;
+      if (!warmup) return ack({ ok: false, error: 'La trivia de espera no está disponible.' });
+      ack(warmup.answer(data));
     });
     register('character:select', (characterId: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
@@ -331,6 +348,7 @@ export function createGameServer(options: Config = {}) {
       const player = findSocket(socket.id);
       if (!player || phase !== 'waiting') return ack({ ok: false, error: 'La partida ya ha comenzado.' });
       players.delete(player.id);
+      warmups.delete(player.id);
       secretRooms.delete(player.secret);
       for (const bot of [...players.values()].filter((item) => item.botLevel !== null)) players.delete(bot.id);
       ack({ ok: true }); releaseSocket(socket.id); publishPlayers();
@@ -388,6 +406,7 @@ export function createGameServer(options: Config = {}) {
       p.socketId = null;
       if (phase === 'waiting') {
         players.delete(p.id);
+        warmups.delete(p.id);
         secretRooms.delete(p.secret);
         for (const bot of [...players.values()].filter((item) => item.botLevel !== null)) players.delete(bot.id);
         publishPlayers();
