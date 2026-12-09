@@ -9,6 +9,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 - Ocho personajes y escenarios ilustrados, especialidad, rachas, dos comodines por partida y ataque especial.
 - Reconexión, revancha, historial privado para cuentas y estadísticas de las partidas guardadas.
 - Interfaz web en castellano, diseño horizontal inicial para móvil, opciones de sonido y animaciones.
+- Cierre controlado de Socket.IO: se limpian salas y temporizadores antes de cerrar la base, comprobado con partidas activas; las partidas interrumpidas no se guardan como terminadas. Falta un protocolo para señales del sistema.
 
 El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestran que la interfaz, el sonido y el juego completo funcionen bien en todos los dispositivos.
 
