@@ -64,6 +64,7 @@ const characterSelect = document.querySelector('#character-select');
 const characterList = document.querySelector('#characters');
 const arena = document.querySelector('#arena');
 const arenaFlair = document.querySelector('#arena-flair');
+const combatImpact = document.querySelector('#combat-impact');
 const fighters = document.querySelector('#fighters');
 const combatEvent = document.querySelector('#combat-event');
 const combatConnection = document.querySelector('#combat-connection');
@@ -226,7 +227,8 @@ function resetSession(text) {
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; roomInviteInput.value = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
-  gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit', 'home-ultimate', 'home-finale');
+  gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit', 'home-ultimate', 'home-finale', 'impact-shake');
+  combatImpact.hidden = true; combatImpact.textContent = '';
   activeStageUrl = null; arenaFlair.hidden = true; arenaFlair.textContent = '';
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; accountPanel.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
@@ -302,7 +304,9 @@ function showHealth(players) {
   });
 }
 function showArena(match) {
-  clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit', 'home-ultimate', 'home-finale');
+  clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer);
+  combatImpact.hidden = true; combatImpact.textContent = '';
+  arena.classList.remove('ultimate-hit', 'home-ultimate', 'home-finale', 'impact-shake');
   arenaFlair.hidden = true; arenaFlair.textContent = '';
   activeStageUrl = match.stageUrl || null;
   arena.style.backgroundImage = activeStageUrl ? `url("${activeStageUrl}")` : '';
@@ -399,10 +403,20 @@ socket.on('match:health', (state) => {
     clearTimeout(combatEffectTimer);
     const figures = [...fighters.querySelectorAll('.fighter')];
     figures.forEach(figure => figure.classList.remove('fighter-attacking', 'fighter-hit', 'fighter-blocking'));
-    void arena.offsetWidth;
+    arena.classList.remove('impact-shake'); combatImpact.hidden = true;
+    const attackerIndex = state.players.findIndex(player => player.id === state.attackerId);
+    if (attackerIndex === 0 || attackerIndex === 1) {
+      combatImpact.className = `combat-impact ${attackerIndex === 0 ? 'impact-right' : 'impact-left'}${state.blocked ? ' impact-blocked' : ''}${state.ultimate ? ' impact-special' : ''}`;
+      combatImpact.textContent = state.blocked ? '¡BLOQUEO!' : `−${state.damage}`;
+      void arena.offsetWidth;
+      combatImpact.hidden = false; arena.classList.add('impact-shake');
+    }
     figures.find(figure => figure.dataset.playerId === state.attackerId)?.classList.add('fighter-attacking');
     figures.find(figure => figure.dataset.playerId !== state.attackerId)?.classList.add(state.blocked ? 'fighter-blocking' : 'fighter-hit');
-    combatEffectTimer = setTimeout(() => figures.forEach(figure => figure.classList.remove('fighter-attacking', 'fighter-hit', 'fighter-blocking')), 550);
+    combatEffectTimer = setTimeout(() => {
+      figures.forEach(figure => figure.classList.remove('fighter-attacking', 'fighter-hit', 'fighter-blocking'));
+      combatImpact.hidden = true; arena.classList.remove('impact-shake');
+    }, 850);
   }
   if (state.ultimate) {
     clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit', 'home-ultimate');

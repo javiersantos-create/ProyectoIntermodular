@@ -77,3 +77,5 @@ Para una demostración con Mac y móvil en la misma red, consulta [GUIA_DEMOSTRA
 La revisión puntual de cinco preguntas y sus fuentes se describe en [FUENTES_PREGUNTAS.md](FUENTES_PREGUNTAS.md). El resto del banco y la dificultad siguen pendientes de revisión.
 
 Esta versión visual de revisión conserva los originales y añade recortes PNG transparentes, movimiento de espera, desplazamientos de ataque y un destello para el especial. Se respetan la opción de desactivar animaciones y la preferencia del sistema para reducir movimiento. Falta revisión visual y de rendimiento en navegadores y móviles reales.
+
+La revisión de combate añade anticipación y avance hacia el rival, reacción retardada, indicación de daño o bloqueo y movimiento breve de cámara. Son efectos sobre imágenes completas y no movimientos articulados. Respetan la opción de desactivar animaciones y requieren comprobación visual en navegadores y dispositivos reales.

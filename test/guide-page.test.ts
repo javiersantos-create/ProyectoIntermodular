@@ -19,6 +19,7 @@ test('el servidor entrega la guía y la carga antes de la aplicación', async (t
   assert.equal((html.match(/class="music-toggle"/g) ?? []).length, 2);
   assert.equal((html.match(/class="music-volume"/g) ?? []).length, 2);
   assert.equal((await fetch(`${url}/battle-music.js`)).status, 200);
+  assert.match(html, /id="combat-impact" class="combat-impact" aria-hidden="true" hidden/);
   assert.match(html, /id="game-guide" aria-labelledby="guide-title"/);
   assert.equal((html.match(/class="guide-open"/g) ?? []).length, 2);
   const script = await fetch(`${url}/guide.js`); assert.equal(script.status, 200);
