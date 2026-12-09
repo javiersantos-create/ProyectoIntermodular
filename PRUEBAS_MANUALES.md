@@ -29,7 +29,7 @@ Este procedimiento sirve para revisar la interfaz y una partida completa antes d
 
 - [ ] En un perfil de prueba independiente sin sesión y con prueba de invitado disponible, inicia una partida contra la IA. Al terminar, comprueba que se pide una cuenta para volver a jugar o pedir revancha. La prueba se consume al empezar el combate.
 - [ ] Con una cuenta, juega contra la IA, comprueba sus niveles y pide revancha. Si se busca rival humano, la oferta de IA aparece tras unos 20 segundos de espera si nadie se une.
-- [ ] En móvil real, prueba horizontal y vertical: en vertical aparece el aviso de girar y el tiempo sigue. Comprueba lectura, botones táctiles, desplazamiento de la guía y ausencia de elementos inaccesibles. Registra modelo, sistema y navegador.
-- [ ] Comprueba sonido activado/desactivado y animaciones activadas/desactivadas; prueba también la preferencia del sistema para reducir movimiento. Anota cualquier bloqueo de audio o problema visual.
+- [ ] En móvil real, prueba horizontal y vertical: en vertical aparece el aviso de girar y el tiempo sigue. Comprueba lectura, botones táctiles, los corazones de ambas barras de vida, desplazamiento de la guía y ausencia de elementos inaccesibles. Registra modelo, sistema y navegador.
+- [ ] Comprueba sonido y música por separado, ambos activados/desactivados; escucha que la música se acelera con poca vida o tiempo y se detiene al terminar o durante una desconexión. Comprueba animaciones activadas/desactivadas; prueba también la preferencia del sistema para reducir movimiento. Anota cualquier bloqueo de audio o problema visual.
 
 No publiques el servidor de pruebas en Internet. Un caso fallido o no probado debe quedar identificado en el registro antes de dar por terminada la entrega.

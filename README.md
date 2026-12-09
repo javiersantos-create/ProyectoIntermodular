@@ -63,3 +63,9 @@ Mientras la guía está abierta, las teclas 1 a 4 no seleccionan respuestas del 
 La prueba automática de recorrido integrado conecta dos cuentas a una sala privada y comprueba registro, espera, reconexión, resultado, historial y revancha. Utiliza daño aumentado solo para terminar rápido y no sustituye las pruebas visuales ni de equilibrio en una partida real.
 
 Si el rival se desconecta durante el combate, la guía se cierra para mostrar el aviso de reconexión. El reloj general sigue contando.
+
+La música de combate se crea en el navegador con una secuencia original de notas sintetizadas; no utiliza grabaciones de terceros ni servicios externos. Empieza desactivada y se controla por separado de los efectos de sonido. Su ritmo sube cuando cualquiera de los jugadores llega a 50 o 25 puntos de vida, o cuando quedan 60 o 30 segundos, respectivamente. Se detiene al terminar o durante una desconexión y vuelve si se reanuda el combate con la música activada. La preferencia dura hasta recargar y el navegador puede bloquear el audio. Quedan pendientes la escucha y el ajuste en dispositivos reales.
+
+Cada barra de vida muestra un corazón y un texto que identifica al jugador. La barra conserva una etiqueta accesible; su presentación debe revisarse visualmente en móvil.
+
+Si el servidor rechaza un comodín o el especial, o falla la confirmación, el combate muestra un aviso y permite reintentarlo cuando el estado disponible lo permite.
