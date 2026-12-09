@@ -15,6 +15,6 @@
     openButtons.forEach(button => button.addEventListener('click', open));
     closeButton.addEventListener('click', close);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-    return { close };
+    return { close, isOpen };
   };
 })(globalThis);

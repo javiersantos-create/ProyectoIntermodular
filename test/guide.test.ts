@@ -27,11 +27,11 @@ function setup(native = true) {
 
 test('la guía se abre desde ambos botones y se cierra con su botón o desde la aplicación', () => {
   const x = setup();
-  x.handlers.get('0:click')!(); assert.equal(x.dialog.open, true);
+  x.handlers.get('0:click')!(); assert.equal(x.dialog.open, true); assert.equal(x.guide.isOpen(), true);
   x.handlers.get('0:click')!(); assert.equal(x.dialog.open, true);
   x.handlers.get('2:click')!(); assert.equal(x.dialog.open, false);
   x.handlers.get('1:click')!(); assert.equal(x.dialog.open, true);
-  x.guide.close(); assert.equal(x.dialog.open, false);
+  x.guide.close(); assert.equal(x.dialog.open, false); assert.equal(x.guide.isOpen(), false);
 });
 
 test('Escape cierra el diálogo y evita una segunda acción predeterminada', () => {
