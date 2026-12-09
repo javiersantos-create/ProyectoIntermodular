@@ -222,7 +222,7 @@ function renderPowers() {
     choice.addEventListener('click', () => {
       choice.disabled = true;
       socket.timeout(5000).emit('powerup:use', kind, (error, result) => {
-        if (error || !result?.ok) { powerStatus.textContent = error ? 'No se pudo usar el comodín.' : result.error; renderPowers(); }
+        if (error || !result?.ok) { renderPowers(); powerStatus.textContent = error ? 'No se pudo usar el comodín.' : result?.error || 'No se pudo usar el comodín.'; }
       });
     });
     powerups.appendChild(choice);
@@ -247,7 +247,7 @@ socket.on('game:effect', (effect) => {
 ultimateButton.addEventListener('click', () => {
   ultimateButton.disabled = true;
   socket.timeout(5000).emit('ultimate:use', (error, result) => {
-    if (error || !result?.ok) { powerStatus.textContent = error ? 'No se pudo lanzar el especial.' : result.error; renderPowers(); }
+    if (error || !result?.ok) { renderPowers(); powerStatus.textContent = error ? 'No se pudo lanzar el especial.' : result?.error || 'No se pudo lanzar el especial.'; }
   });
 });
 
