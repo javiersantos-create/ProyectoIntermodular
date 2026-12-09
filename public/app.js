@@ -33,6 +33,7 @@ const privateCodeInput = document.querySelector('#private-code');
 const roomInfo = document.querySelector('#room-info');
 const roomCodeText = document.querySelector('#room-code');
 const copyRoomCode = document.querySelector('#copy-room-code');
+const copyRoomLink = document.querySelector('#copy-room-link');
 const copyRoomMessage = document.querySelector('#copy-room-message');
 let myId = null;
 const quiz = document.querySelector('#quiz');
@@ -231,6 +232,12 @@ function showRoomCode(code) {
 copyRoomCode.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(roomCodeText.textContent); copyRoomMessage.textContent = 'Código copiado.'; }
   catch { copyRoomMessage.textContent = 'Selecciona y copia el código que aparece arriba.'; }
+});
+copyRoomLink.addEventListener('click', async () => {
+  const link = createRoomInviteLink(window.location.href, roomCodeText.textContent);
+  if (!link) { copyRoomMessage.textContent = 'No hay un código de sala disponible.'; return; }
+  try { await navigator.clipboard.writeText(link); copyRoomMessage.textContent = 'Enlace copiado. Compártelo con tu rival.'; }
+  catch { copyRoomMessage.textContent = 'No se pudo copiar el enlace. Comparte el código que aparece arriba.'; }
 });
 function renderPowers() {
   powerups.replaceChildren();
@@ -530,7 +537,10 @@ form.addEventListener('submit', (event) => {
     characterSelect.hidden = false; message.textContent = 'Elige tu personaje.';
   });
 });
-mode.addEventListener('change', () => { botLevelField.hidden = mode.value !== 'bot'; privateCodeField.hidden = mode.value !== 'private-join'; privateCodeInput.required = mode.value === 'private-join'; });
+function updateModeFields() { botLevelField.hidden = mode.value !== 'bot'; privateCodeField.hidden = mode.value !== 'private-join'; privateCodeInput.required = mode.value === 'private-join'; }
+mode.addEventListener('change', updateModeFields);
+const invitedCode = window.location ? readRoomInvite(window.location.search) : null;
+if (invitedCode) { mode.value = 'private-join'; privateCodeInput.value = invitedCode; updateModeFields(); }
 socket.on('players', (players) => {
   list.replaceChildren(); count.textContent = `${players.length} / 2`;
   players.forEach((player) => {
