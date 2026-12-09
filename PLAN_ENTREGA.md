@@ -10,6 +10,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 - Reconexión, revancha, historial privado para cuentas y estadísticas de las partidas guardadas.
 - Interfaz web en castellano, diseño horizontal inicial para móvil, opciones de sonido y animaciones.
 - Cierre controlado de Socket.IO, también solicitado al recibir SIGINT o SIGTERM: se limpian salas y temporizadores antes de cerrar la base. Está comprobado con partidas activas y procesos reales; las partidas interrumpidas no se guardan como terminadas. Un cierre forzado o corte de corriente puede interrumpir el proceso.
+- La guía «Cómo jugar» está disponible en el menú y el combate; falta comprobar su presentación y manejo con teclado en navegadores y dispositivos reales.
 - La trivia individual de espera está conectada a la interfaz y no afecta al combate; falta probarla visualmente en navegadores y dispositivos reales.
 - Comando manual para crear copias SQLite fuera del proyecto, con prueba de recuperación aislada. Quedan pendientes automatización, almacenamiento externo protegido y un procedimiento revisado de restauración real.
 
