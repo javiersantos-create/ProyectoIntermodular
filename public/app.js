@@ -97,6 +97,13 @@ document.querySelectorAll('.music-toggle').forEach(button => button.addEventList
   finally { buttons.forEach(item => { item.disabled = false; }); }
 }));
 
+document.querySelectorAll('.music-volume').forEach(slider => slider.addEventListener('input', () => {
+  const value = Math.max(0, Math.min(100, Number(slider.value)));
+  if (!Number.isFinite(value)) return;
+  battleMusic.setVolume(value / 100);
+  document.querySelectorAll('.music-volume').forEach(control => { control.value = String(value); });
+}));
+
 function renderSound(message = '') {
   document.querySelectorAll('.sound-toggle').forEach(button => { button.setAttribute('aria-pressed', String(soundEnabled)); button.textContent = `Sonido: ${soundEnabled ? 'activado' : 'desactivado'}`; });
   document.querySelectorAll('.sound-status').forEach(status => { status.textContent = message; });

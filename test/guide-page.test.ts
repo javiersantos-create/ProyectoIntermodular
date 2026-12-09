@@ -13,6 +13,7 @@ test('el servidor entrega la guía y la carga antes de la aplicación', async (t
   assert.ok(html.indexOf('src="/guide.js"') >= 0 && html.indexOf('src="/guide.js"') < html.indexOf('src="/app.js"'));
   assert.ok(html.indexOf('src="/battle-music.js"') >= 0 && html.indexOf('src="/battle-music.js"') < html.indexOf('src="/app.js"'));
   assert.equal((html.match(/class="music-toggle"/g) ?? []).length, 2);
+  assert.equal((html.match(/class="music-volume"/g) ?? []).length, 2);
   assert.equal((await fetch(`${url}/battle-music.js`)).status, 200);
   assert.match(html, /id="game-guide" aria-labelledby="guide-title"/);
   assert.equal((html.match(/class="guide-open"/g) ?? []).length, 2);
