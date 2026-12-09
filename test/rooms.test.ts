@@ -115,3 +115,28 @@ test('el código deja de existir cuando todos salen de la sala', { timeout: 5000
   const join = await emit<Join>(b, 'join', {name: 'Xavier', mode: 'private-join', code: created.roomCode});
   assert.equal(join.ok, false);
 });
+
+test('una entrada sin confirmación se limpia al desconectar y permite reintentar', { timeout: 5000 }, async (t) => {
+  const server = createGameServer();
+  await new Promise<void>(resolve => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`, sockets: Socket[] = [];
+  t.after(() => { sockets.forEach(socket => socket.disconnect()); server.io.close(); });
+  const connect = async () => {
+    const socket = client(url, { forceNew: true }); sockets.push(socket);
+    await new Promise<void>((resolve, reject) => { socket.once('connect', resolve); socket.once('connect_error', reject); });
+    return socket;
+  };
+  const host = await connect(), guest = await connect();
+  const initial = next<Array<{name: string}>>(host, 'players');
+  const created = await emit<Join>(host, 'join', { name: 'Anfitrion', mode: 'private-create' }); assert.equal(created.ok, true);
+  assert.deepEqual((await initial).map(player => player.name), ['Anfitrion']);
+  const joined = next<Array<{name: string}>>(host, 'players');
+  guest.emit('join', { name: 'Invitado', mode: 'private-join', code: created.roomCode }, () => { /* Se simula que la interfaz no recibe la confirmación. */ });
+  assert.deepEqual((await joined).map(player => player.name), ['Anfitrion', 'Invitado']);
+  const left = next<Array<{name: string}>>(host, 'players'); guest.disconnect();
+  assert.deepEqual((await left).map(player => player.name), ['Anfitrion']);
+  const retry = await connect();
+  const result = await emit<Join>(retry, 'join', { name: 'Invitado', mode: 'private-join', code: created.roomCode });
+  assert.equal(result.ok, true); assert.equal(result.roomCode, created.roomCode);
+});

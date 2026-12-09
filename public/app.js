@@ -37,6 +37,7 @@ const copyRoomCode = document.querySelector('#copy-room-code');
 const copyRoomLink = document.querySelector('#copy-room-link');
 const copyRoomMessage = document.querySelector('#copy-room-message');
 let myId = null;
+let joinGeneration = 0, joinPending = false, joinRecoveryMessage = '';
 const quiz = document.querySelector('#quiz');
 const title = document.querySelector('#question-title');
 const category = document.querySelector('#category');
@@ -215,6 +216,7 @@ accountLogout.addEventListener('click', async () => {
 });
 
 function resetSession(text) {
+  joinGeneration++; joinPending = false; joinRecoveryMessage = '';
   rematchGeneration++; rematchDeadline = 0; rematchAccepted = false;
   battleMusic.setActive(false);
   gameGuide.close();
@@ -478,9 +480,10 @@ acceptRematch.addEventListener('click', () => {
 declineRematch.addEventListener('click', () => socket.emit('rematch:decline'));
 
 socket.on('connect', async () => {
+  const generation = joinGeneration;
   button.disabled = true;
-  if (!await charactersReady || !await accountReady) return;
-  if (!resumeSecret) { message.textContent = 'Conectado. Elige tu nombre para entrar.'; button.disabled = false; return; }
+  if (!await charactersReady || !await accountReady || generation !== joinGeneration || !socket.connected) return;
+  if (!resumeSecret) { message.textContent = joinRecoveryMessage || 'Conectado. Elige tu nombre para entrar.'; joinRecoveryMessage = ''; button.disabled = false; return; }
   message.textContent = 'Intentando recuperar tu partida…'; button.disabled = true;
   socket.timeout(5000).emit('session:resume', resumeSecret, (error, result) => {
     if (error || !result.ok) { resetSession('No se pudo recuperar la partida. Vuelve a entrar.'); return; }
@@ -488,6 +491,8 @@ socket.on('connect', async () => {
   });
 });
 socket.on('disconnect', () => {
+  joinGeneration++;
+  if (joinPending) { joinPending = false; joinRecoveryMessage = 'Se interrumpió la entrada. Cuando vuelva la conexión, inténtalo de nuevo.'; }
   battleMusic.setActive(false);
   gameGuide.close();
   warmupUI.hide();
@@ -546,11 +551,19 @@ socket.on('quiz:result', (result) => {
   resultText.textContent = result.outcome === 'correct' ? '¡Correcto!' : `${result.outcome === 'timeout' ? 'Tiempo agotado.' : 'Incorrecto.'} Respuesta: ${result.correctAnswer}.`;
 });
 form.addEventListener('submit', (event) => {
-  event.preventDefault(); button.disabled = true;
+  event.preventDefault();
+  if (!socket.connected || joinPending) return;
+  const generation = ++joinGeneration;
+  joinPending = true; button.disabled = true;
   socket.timeout(5000).emit('join', { name: nameInput.value, mode: mode.value, botLevel: botLevel.value, code: privateCodeInput.value }, (error, result) => {
+    if (generation !== joinGeneration || !joinPending) return;
+    joinPending = false;
+    if (error) {
+      joinRecoveryMessage = 'No se pudo confirmar la entrada. Cuando vuelva la conexión, inténtalo de nuevo.';
+      button.disabled = true; socket.disconnect().connect(); return;
+    }
     button.disabled = false;
-    if (error) { message.textContent = 'El servidor no ha respondido. Inténtalo de nuevo.'; return; }
-    if (!result.ok) { message.textContent = result.error; return; }
+    if (!result?.ok) { message.textContent = result?.error || 'No se pudo entrar en la sala.'; return; }
     myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); showRoomCode(result.roomCode); form.hidden = true; accountPanel.hidden = true; lobbyControls.hidden = false;
     characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; });
     characterSelect.hidden = false; message.textContent = 'Elige tu personaje.';
