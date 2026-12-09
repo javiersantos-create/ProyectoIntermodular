@@ -10,6 +10,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 - Reconexión, revancha, historial privado para cuentas y estadísticas de las partidas guardadas.
 - Interfaz web en castellano, diseño horizontal inicial para móvil, opciones de sonido y animaciones.
 - Cierre controlado de Socket.IO, también solicitado al recibir SIGINT o SIGTERM: se limpian salas y temporizadores antes de cerrar la base. Está comprobado con partidas activas y procesos reales; las partidas interrumpidas no se guardan como terminadas. Un cierre forzado o corte de corriente puede interrumpir el proceso.
+- El servidor admite una trivia individual durante la espera, sin afectar al combate; falta conectarla a la interfaz y probarla visualmente.
 - Comando manual para crear copias SQLite fuera del proyecto, con prueba de recuperación aislada. Quedan pendientes automatización, almacenamiento externo protegido y un procedimiento revisado de restauración real.
 
 El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestran que la interfaz, el sonido y el juego completo funcionen bien en todos los dispositivos.
@@ -30,7 +31,7 @@ El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestr
 
 ## Funcionalidades y decisiones para contrastar con el diseño original
 
-- El documento original propone un choque de ataques simultáneos, un minijuego de espera, animaciones 2D detalladas, efectos especiales más elaborados y una presentación reforzada cuando el personaje juega en su escenario. No están terminados en el prototipo actual.
+- El documento original propone un choque de ataques simultáneos, un minijuego de espera, animaciones 2D detalladas, efectos especiales más elaborados y una presentación reforzada cuando el personaje juega en su escenario. La trivia de espera dispone de lógica en el servidor, pero falta la interfaz; las demás propuestas no están terminadas en el prototipo actual.
 - Se acordaron catalán, inglés, alemán y francés para después del castellano; están pendientes de implementar y revisar.
 - Los datos actuales usan SQLite local y el cliente usa HTML/CSS/JavaScript. El documento original planteaba Phaser, Capacitor, MongoDB, inicio de sesión con proveedores y generación de preguntas con IA; evaluar si forman parte del alcance de entrega antes de asumir una migración o costes.
 - Contrastar las reglas finales de comodines, choques y bonos de escenario con las decisiones posteriores y las pruebas. No dar por implementadas las propuestas que aún no estén en el código.
