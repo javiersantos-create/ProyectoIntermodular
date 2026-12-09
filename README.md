@@ -57,3 +57,5 @@ La copia contiene datos privados de cuentas, sesiones e historial: guárdala en 
 La guía «Cómo jugar» está disponible en el menú y durante el combate. Explica las reglas y advierte que abrirla no detiene el reloj. Se cierra al comenzar o reanudar una partida, al terminarla y al perder la conexión. Usa el diálogo nativo del navegador cuando está disponible; queda pendiente la revisión visual y de teclado en navegadores y dispositivos reales.
 
 Para preparar una demostración y registrar los resultados, consulta [PRUEBAS_MANUALES.md](PRUEBAS_MANUALES.md) y [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md). La guía incluye una carpeta de datos aislada para no alterar las cuentas habituales.
+
+Mientras la guía está abierta, las teclas 1 a 4 no seleccionan respuestas del combate; al cerrarla, los atajos vuelven a estar disponibles durante una pregunta activa. El reloj sigue contando.
