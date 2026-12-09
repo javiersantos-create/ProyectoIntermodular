@@ -10,6 +10,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 - Reconexión, revancha, historial privado para cuentas y estadísticas de las partidas guardadas.
 - Interfaz web en castellano, diseño horizontal inicial para móvil, opciones de sonido y animaciones.
 - Cierre controlado de Socket.IO, también solicitado al recibir SIGINT o SIGTERM: se limpian salas y temporizadores antes de cerrar la base. Está comprobado con partidas activas y procesos reales; las partidas interrumpidas no se guardan como terminadas. Un cierre forzado o corte de corriente puede interrumpir el proceso.
+- Una prueba integrada comprueba el recorrido de dos cuentas por sala privada, espera, reconexión, historial y revancha con daño acelerado; no sustituye las pruebas visuales ni de equilibrio.
 - La guía «Cómo jugar» está disponible en el menú y el combate; falta comprobar su presentación y manejo con teclado en navegadores y dispositivos reales.
 - La trivia individual de espera está conectada a la interfaz y no afecta al combate; falta probarla visualmente en navegadores y dispositivos reales.
 - Comando manual para crear copias SQLite fuera del proyecto, con prueba de recuperación aislada. Quedan pendientes automatización, almacenamiento externo protegido y un procedimiento revisado de restauración real.
@@ -22,7 +23,7 @@ El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestr
 2. Revisar la lectura y exactitud de las 88 preguntas, sus respuestas y niveles. Ampliar el banco si durante las pruebas se repite demasiado.
 3. Probar el equilibrio de daño, rachas, escudos, duración y frecuencia real del ataque especial. El ajuste de rotación permite cargarlo con nueve aciertos consecutivos en el escenario controlado, pero no garantiza su frecuencia en partidas reales.
 4. Preparar instrucciones de instalación y demostración reproducibles, junto con una copia segura de la base de datos si se necesitan cuentas de prueba persistentes.
-5. Revisar con el equipo qué trabajo debe integrarse en `main` y qué cambios pertenecen a `Xavier`. Antes de cambiar, comprobar el estado de cada rama y sus cambios; la referencia local de `Xavier` coincide con `origin/Xavier` en `c9e8758`; `Santos` y `main` se mantienen separados. Antes de integrar o cambiar de rama, comprobar de nuevo las referencias y el estado de trabajo.
+5. Revisar con el equipo qué trabajo debe integrarse en `main` y qué cambios pertenecen a `Xavier`. Antes de cambiar, comprobar el estado de cada rama y sus cambios; `Santos`, `Xavier` y `main` se mantienen separados; consultar sus referencias actuales en Git en lugar de depender de una revisión anterior. Antes de integrar o cambiar de rama, comprobar de nuevo las referencias y el estado de trabajo.
 
 ## Pendiente antes de una publicación en Internet
 

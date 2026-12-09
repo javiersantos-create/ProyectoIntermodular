@@ -59,3 +59,5 @@ La guía «Cómo jugar» está disponible en el menú y durante el combate. Expl
 Para preparar una demostración y registrar los resultados, consulta [PRUEBAS_MANUALES.md](PRUEBAS_MANUALES.md) y [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md). La guía incluye una carpeta de datos aislada para no alterar las cuentas habituales.
 
 Mientras la guía está abierta, las teclas 1 a 4 no seleccionan respuestas del combate; al cerrarla, los atajos vuelven a estar disponibles durante una pregunta activa. El reloj sigue contando.
+
+La prueba automática de recorrido integrado conecta dos cuentas a una sala privada y comprueba registro, espera, reconexión, resultado, historial y revancha. Utiliza daño aumentado solo para terminar rápido y no sustituye las pruebas visuales ni de equilibrio en una partida real.
