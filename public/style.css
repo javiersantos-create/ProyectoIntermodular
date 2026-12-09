@@ -31,12 +31,20 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .fighters { min-height: 170px; display: flex; align-items: end; justify-content: space-around; background: #0006; }
 .fighter { text-align: center; font-weight: bold; text-shadow: 0 2px 4px #000; }
 .fighter img { display: block; width: 110px; height: 125px; object-fit: contain; }
+.fighter-attacking { animation: fighter-attack .45s ease-out; }
+.fighter-hit { animation: fighter-hit .45s ease-out; }
+.fighter-blocking { animation: fighter-block .45s ease-out; }
+@keyframes fighter-attack { 35% { transform: scale(1.09) translateY(-4px); } }
+@keyframes fighter-hit { 35% { transform: translateX(7px); filter: brightness(1.5); } 70% { transform: translateX(-3px); } }
+@keyframes fighter-block { 35% { filter: drop-shadow(0 0 10px #80dfff); } }
 .powerups { display: flex; gap: .5rem; flex-wrap: wrap; }
 .powerups button { background: #d0b8ff; color: #1b1634; }
 .arena.fogged .fighters { filter: blur(3px); }
 .arena.ultimate-hit { animation: ultimate-flash .65s ease-out; }
 @keyframes ultimate-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 5px #ffe28a, 0 0 35px #db73ff; } }
 @media (prefers-reduced-motion: reduce) { .arena.fogged .fighters { filter: none; opacity: .65; } .arena.ultimate-hit { animation: none; outline: 3px solid #ffe28a; } }
+body.reduce-effects .fighter, body.reduce-effects .arena.ultimate-hit { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fighter-attacking, .fighter-hit, .fighter-blocking { animation: none; } }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 #question-progress { height: .55rem; }
 #question-progress.urgent { accent-color: #ff8678; }

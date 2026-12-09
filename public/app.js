@@ -68,12 +68,17 @@ const ultimateProgress = document.querySelector('#ultimate-progress');
 const ultimateButton = document.querySelector('#ultimate-button');
 const powerLabels = { shield: 'Escudo', lifesteal: 'Robo de vida', fog: 'Niebla' };
 const powerDescriptions = { shield: 'Bloquea el siguiente golpe, incluso un especial.', lifesteal: 'El siguiente acierto recupera hasta 10 puntos de vida.', fog: 'Aplica niebla visual al escenario rival durante 2 segundos.' };
-let privateState = null, gameActive = false, fogTimer, ultimateTimer;
+let privateState = null, gameActive = false, fogTimer, ultimateTimer, combatEffectTimer;
 let characters = [];
 const secretKey = 'trivia-fighter-session';
 let resumeSecret = sessionStorage.getItem(secretKey);
 let account = null;
 let guestTrialAvailable = null;
+
+document.querySelectorAll('.effects-toggle').forEach(button => button.addEventListener('click', () => {
+  const enabled = document.body.classList.toggle('reduce-effects') === false;
+  document.querySelectorAll('.effects-toggle').forEach(toggle => { toggle.setAttribute('aria-pressed', String(enabled)); toggle.textContent = `Animaciones: ${enabled ? 'activadas' : 'desactivadas'}`; });
+}));
 
 function showGuestTrial() {
   if (!account && guestTrialAvailable !== null) accountMessage.textContent = guestTrialAvailable ? 'Puedes iniciar una partida de prueba como invitado.' : 'Ya has iniciado tu partida de prueba. Inicia sesión o crea una cuenta para volver a jugar.';
@@ -154,7 +159,7 @@ function resetSession(text) {
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
-  gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); arena.classList.remove('fogged', 'ultimate-hit');
+  gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit');
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; accountPanel.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
@@ -222,7 +227,7 @@ function showArena(match) {
   match.players.forEach((player) => {
     const character = characters.find((item) => item.id === player.characterId);
     if (!character) return;
-    const figure = document.createElement('div'); figure.className = 'fighter';
+    const figure = document.createElement('div'); figure.className = 'fighter'; figure.dataset.playerId = player.id;
     const img = document.createElement('img'); img.src = character.imageUrl; img.alt = character.name;
     const label = document.createElement('span'); label.textContent = `${character.name} · ${player.name}${player.id === myId ? ' (YO)' : ''}`;
     figure.append(img, label); fighters.appendChild(figure);
@@ -295,6 +300,15 @@ leaveLobby.addEventListener('click', () => {
 });
 socket.on('match:health', (state) => {
   showHealth(state.players);
+  if (state.damage > 0 || state.blocked) {
+    clearTimeout(combatEffectTimer);
+    const figures = [...fighters.querySelectorAll('.fighter')];
+    figures.forEach(figure => figure.classList.remove('fighter-attacking', 'fighter-hit', 'fighter-blocking'));
+    void arena.offsetWidth;
+    figures.find(figure => figure.dataset.playerId === state.attackerId)?.classList.add('fighter-attacking');
+    figures.find(figure => figure.dataset.playerId !== state.attackerId)?.classList.add(state.blocked ? 'fighter-blocking' : 'fighter-hit');
+    combatEffectTimer = setTimeout(() => figures.forEach(figure => figure.classList.remove('fighter-attacking', 'fighter-hit', 'fighter-blocking')), 550);
+  }
   if (state.ultimate) { clearTimeout(ultimateTimer); arena.classList.remove('ultimate-hit'); void arena.offsetWidth; arena.classList.add('ultimate-hit'); ultimateTimer = setTimeout(() => arena.classList.remove('ultimate-hit'), 650); }
   const attacker = state.players.find((player) => player.id === state.attackerId);
   if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
