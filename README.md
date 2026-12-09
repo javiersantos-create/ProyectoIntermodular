@@ -38,7 +38,7 @@ El resumen final muestra para cada jugador los aciertos, fallos, respuestas agot
 
 ## Requisitos y ejecución
 
-Instala Node.js y un gestor de paquetes compatible con npm. En esta carpeta, ejecuta `npm install` y después `npm run dev`. Abre `http://localhost:3000` en dos pestañas y entra con nombres diferentes. Para parar el servidor, pulsa Ctrl+C.
+Instala Node.js y un gestor de paquetes compatible con npm. En esta carpeta, ejecuta `npm install` y después `npm run dev`. Abre `http://localhost:3000` en dos perfiles o navegadores independientes y entra con nombres diferentes. Dos pestañas del mismo perfil comparten las cookies de cuenta e invitado. Para parar el servidor, pulsa Ctrl+C.
 
 Para probar desde otro dispositivo en la misma red, usa la dirección local del ordenador y el puerto 3000; el cortafuegos debe permitir la conexión. No publiques este prototipo directamente en Internet.
 
@@ -55,3 +55,5 @@ Con Node.js 24 y las dependencias instaladas, ejecuta `pnpm backup /ruta/absolut
 La copia contiene datos privados de cuentas, sesiones e historial: guárdala en un lugar privado, mantenla fuera de Git y protégela también en el destino. Los permisos no cifran la copia. Comprueba periódicamente su recuperación en una carpeta y base de pruebas aisladas. No se incluye un comando de restauración automática: sustituir una base real puede perder cambios recientes y reactivar sesiones antiguas, por lo que requiere detener el servicio y preparar un procedimiento seguro. La herramienta no hace copias automáticas ni sustituye una copia externa.
 
 La guía «Cómo jugar» está disponible en el menú y durante el combate. Explica las reglas y advierte que abrirla no detiene el reloj. Se cierra al comenzar o reanudar una partida, al terminarla y al perder la conexión. Usa el diálogo nativo del navegador cuando está disponible; queda pendiente la revisión visual y de teclado en navegadores y dispositivos reales.
+
+Para preparar una demostración y registrar los resultados, consulta [PRUEBAS_MANUALES.md](PRUEBAS_MANUALES.md) y [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md). La guía incluye una carpeta de datos aislada para no alterar las cuentas habituales.
