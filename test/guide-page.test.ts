@@ -13,6 +13,7 @@ test('el servidor entrega la guía y la carga antes de la aplicación', async (t
   assert.ok(html.indexOf('src="/guide.js"') >= 0 && html.indexOf('src="/guide.js"') < html.indexOf('src="/app.js"'));
   assert.ok(html.indexOf('src="/room-invite.js"') >= 0 && html.indexOf('src="/room-invite.js"') < html.indexOf('src="/app.js"'));
   assert.match(html, /id="copy-room-link"/);
+  assert.match(html, /id="room-invite-link" type="text" readonly/);
   assert.equal((await fetch(`${url}/room-invite.js`)).status, 200);
   assert.ok(html.indexOf('src="/battle-music.js"') >= 0 && html.indexOf('src="/battle-music.js"') < html.indexOf('src="/app.js"'));
   assert.equal((html.match(/class="music-toggle"/g) ?? []).length, 2);

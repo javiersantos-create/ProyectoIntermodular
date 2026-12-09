@@ -10,6 +10,7 @@ input { flex: 1; min-width: 150px; border: 1px solid #8192a8; background: #0f182
 select { max-width: 100%; border: 1px solid #8192a8; background: #0f1826; color: white; }
 .entry-button { margin-top: 1.25rem; }
 #private-code { box-sizing: border-box; width: min(100%, 220px); text-transform: uppercase; letter-spacing: .12em; }
+#room-invite-link { box-sizing: border-box; display: block; width: 100%; }
 #room-code { font-size: 1.25rem; letter-spacing: .15em; color: #ffe28a; }
 button { border: 0; background: #80e3cb; color: #10232a; font-weight: 700; cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
 section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { padding: .8rem; margin: .5rem 0; background: #27354c; border-radius: 8px; }

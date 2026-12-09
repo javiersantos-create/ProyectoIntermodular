@@ -32,6 +32,7 @@ const privateCodeField = document.querySelector('#private-code-field');
 const privateCodeInput = document.querySelector('#private-code');
 const roomInfo = document.querySelector('#room-info');
 const roomCodeText = document.querySelector('#room-code');
+const roomInviteInput = document.querySelector('#room-invite-link');
 const copyRoomCode = document.querySelector('#copy-room-code');
 const copyRoomLink = document.querySelector('#copy-room-link');
 const copyRoomMessage = document.querySelector('#copy-room-message');
@@ -219,7 +220,7 @@ function resetSession(text) {
   document.body.classList.remove('in-combat');
   clearInterval(interval); clearInterval(matchInterval); clearInterval(rematchInterval); rematchTimer.textContent = '';
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
-  quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; copyRoomMessage.textContent = '';
+  quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; roomInviteInput.value = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit', 'home-ultimate', 'home-finale');
   activeStageUrl = null; arenaFlair.hidden = true; arenaFlair.textContent = '';
@@ -227,17 +228,19 @@ function resetSession(text) {
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
 function showRoomCode(code) {
-  roomInfo.hidden = !code; roomCodeText.textContent = code ?? ''; copyRoomMessage.textContent = '';
+  roomInfo.hidden = !code; roomCodeText.textContent = code ?? '';
+  roomInviteInput.value = code && window.location ? createRoomInviteLink(window.location.href, code) ?? '' : '';
+  copyRoomMessage.textContent = '';
 }
 copyRoomCode.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(roomCodeText.textContent); copyRoomMessage.textContent = 'Código copiado.'; }
   catch { copyRoomMessage.textContent = 'Selecciona y copia el código que aparece arriba.'; }
 });
 copyRoomLink.addEventListener('click', async () => {
-  const link = createRoomInviteLink(window.location.href, roomCodeText.textContent);
+  const link = roomInviteInput.value;
   if (!link) { copyRoomMessage.textContent = 'No hay un código de sala disponible.'; return; }
   try { await navigator.clipboard.writeText(link); copyRoomMessage.textContent = 'Enlace copiado. Compártelo con tu rival.'; }
-  catch { copyRoomMessage.textContent = 'No se pudo copiar el enlace. Comparte el código que aparece arriba.'; }
+  catch { copyRoomMessage.textContent = 'No se pudo copiar automáticamente. Selecciona el enlace o comparte el código.'; }
 });
 function renderPowers() {
   powerups.replaceChildren();
