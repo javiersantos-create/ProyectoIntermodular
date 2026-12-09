@@ -28,7 +28,7 @@ Cada jugador recibe dos comodines distintos al azar: escudo bloquea el siguiente
 
 Al finalizar, ambos jugadores tienen 15 segundos para aceptar una revancha; con las dos aceptaciones empieza una partida nueva, y si alguien rechaza o se agota el plazo se vuelve al menú. El identificador y la credencial temporal de reconexión no son una cuenta de usuario y se conservan solo en la pestaña. Reiniciar el servidor invalida las sesiones.
 
-El resumen final muestra para cada jugador los aciertos, fallos, respuestas agotadas por tiempo, mejor racha y daño efectivo causado. El servidor lleva las estadísticas durante la partida, las conserva al reconectar y las reinicia para cada revancha. No se guardan en una cuenta ni persisten al cerrar la sala.
+El resumen final muestra para cada jugador los aciertos, fallos, respuestas agotadas por tiempo, mejor racha y daño efectivo causado. El servidor conserva las estadísticas al reconectar y las reinicia en cada revancha. Al terminar un combate, cada cuenta participante guarda un resumen privado: resultado, motivo, modo, fecha y estadísticas propias, sin guardar el nombre del rival. Cada cuenta conserva como máximo sus 100 partidas más recientes y puede consultar las últimas 20 desde el menú; los invitados no guardan historial. Si no se puede guardar, se avisa al jugador. La base local se excluye de Git y debe incluirse en las copias de seguridad.
 
 ## Requisitos y ejecución
 
