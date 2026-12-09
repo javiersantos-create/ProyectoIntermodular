@@ -351,7 +351,7 @@ test('espera a ambos personajes y aplica especialidad y curación sin superar 10
   const join = (s: Socket, name: string): Promise<{id: string}> => new Promise((resolve) => s.emit('join', name, resolve));
   const select = (s: Socket, character: string): Promise<{ok: boolean}> => new Promise((resolve) => s.emit('character:select', character, resolve));
   const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
-  type Q = { token: string; text: string };
+  type Q = { token: string; text: string; category: string };
   type Health = { players: Array<{id: string; health: number; streak: number}>; damage: number; healing: number; specialist: boolean };
   const pa = await join(a, 'Javier'), pb = await join(b, 'ChatGPT');
   assert.equal((await select(a, 'desconocido')).ok, false);
@@ -369,8 +369,8 @@ test('espera a ambos personajes y aplica especialidad y curación sin superar 10
   assert.equal((await hitA).players.find((p) => p.id === pa.id)?.health, 90);
   const hitB = next<Health>(a, 'match:health'); const qa2 = next<Q>(a, 'quiz:question');
   a.emit('quiz:answer', { token: first.token, index: questions.find((q) => q.text === first.text)!.correctIndex });
-  const bonus = await hitB; assert.equal(bonus.damage, 12); assert.equal(bonus.specialist, true);
-  assert.equal(bonus.players.find((p) => p.id === pb.id)?.health, 88);
+  const bonus = await hitB; assert.equal(bonus.damage, 10); assert.equal(bonus.specialist, false);
+  assert.equal(bonus.players.find((p) => p.id === pb.id)?.health, 90);
   const second = await qa2; const hitC = next<Health>(a, 'match:health'); const qa3 = next<Q>(a, 'quiz:question');
   a.emit('quiz:answer', { token: second.token, index: questions.find((q) => q.text === second.text)!.correctIndex });
   assert.equal((await hitC).damage, 10);
@@ -383,6 +383,7 @@ test('espera a ambos personajes y aplica especialidad y curación sin superar 10
     const q = await next<Q>(a, 'quiz:question'); const update = next<Health>(a, 'match:health');
     a.emit('quiz:answer', { token: q.token, index: questions.find((item) => item.text === q.text)!.correctIndex });
     const state = await update;
+    if (streak >= 8) { assert.equal(q.category, 'Geografía'); assert.equal(state.damage, 12); assert.equal(state.specialist, true); }
     if (streak === 6 || streak === 9) assert.equal(state.players.find((p) => p.id === pa.id)?.health, 100);
     if (streak === 9) assert.equal(state.healing, 0);
   }
@@ -466,7 +467,7 @@ test('niebla se aplica solo al rival y el inventario se conserva al reconectar',
 
 test('especial requiere siete categorías y dos aciertos finales y solo se usa una vez', async (t) => {
   for (const protect of [false, true]) {
-  const server = createTestGameServer({ drawPowerups: () => ['shield', 'fog'], damage: 0, feedbackMs: 5, reconnectMs: 30, rematchMs: 30 });
+  const server = createTestGameServer({ drawPowerups: () => ['shield', 'fog'], damage: 10, feedbackMs: 5, reconnectMs: 30, rematchMs: 30 });
   await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
   const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
   const url = `http://127.0.0.1:${address.port}`, a = client(url), b = client(url, { forceNew: true });
@@ -479,18 +480,22 @@ test('especial requiere siete categorías y dos aciertos finales y solo se usa u
   const nextQuestion = async () => { if (!queue.length) await new Promise<void>((resolve) => { notify = resolve; }); return queue.shift()!; };
   const next = <T>(s: Socket, event: string) => new Promise<T>((resolve) => s.once(event, resolve));
   const useUltimate = (): Promise<{ok: boolean}> => new Promise((resolve) => a.emit('ultimate:use', resolve));
-  await joinAndSelect(a, 'Javier'); await joinAndSelect(b, 'ChatGPT');
+  await joinAndSelect(a, 'Javier'); const rival = await joinAndSelect(b, 'ChatGPT');
   assert.equal((await useUltimate()).ok, false);
   let state: State = {completed: [], specialtyCorrect: 0, ultimateReady: false};
+  let answered = 0, rivalHealth = 100;
+  a.on('match:health', (event: {players: Array<{id: string; health: number}>}) => { rivalHealth = event.players.find(player => player.id === rival.id)!.health; });
   for (let count = 0; count < 12 && !state.ultimateReady; count++) {
     const q = await nextQuestion();
     if (state.completed.length === 7) assert.equal(q.category, 'Historia');
+    else assert.notEqual(q.category, 'Historia', 'la especialidad se reserva para el tramo final');
     const updated = next<State>(a, 'game:private');
     a.emit('quiz:answer', { token: q.token, index: questions.find((item) => item.text === q.text)!.correctIndex });
-    state = await updated;
+    state = await updated; answered++;
     if (state.completed.length < 7) assert.equal(state.specialtyCorrect, 0);
   }
   assert.equal(state.completed.length, 7); assert.equal(state.specialtyCorrect, 2); assert.equal(state.ultimateReady, true);
+  assert.equal(answered, 9); assert.equal(rivalHealth, 6, 'con nueve aciertos y daño normal el rival aún no está K.O.');
   if (protect) {
     const shield: {ok: boolean} = await new Promise((resolve) => b.emit('powerup:use', 'shield', resolve));
     assert.equal(shield.ok, true);
