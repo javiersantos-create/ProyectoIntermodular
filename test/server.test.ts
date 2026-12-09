@@ -9,7 +9,7 @@ const createTestGameServer = (options: Parameters<typeof createGameServer>[0] = 
   createGameServer({ orderAnswers: (answers) => [...answers], ...options, orderCategories: (categories) => [...categories] });
 
 test('el banco cubre ocho categorías y cinco niveles con respuestas válidas', () => {
-  assert.equal(questions.length, 88);
+  assert.ok(questions.length >= 128);
   assert.equal(new Set(questions.map((q) => q.id)).size, questions.length);
   for (const q of questions) {
     assert.ok(q.text.trim().length > 0 && q.text.length <= 120, q.id);
@@ -21,7 +21,7 @@ test('el banco cubre ocho categorías y cinco niveles con respuestas válidas', 
   assert.equal(new Set(questions.map((q) => q.category)).size, 8);
   for (const character of characters) for (let level = 1; level <= 5; level++) {
     const matches = questions.filter((q) => q.category === character.category && q.difficulty === level);
-    assert.ok(matches.length >= (level === 5 ? 2 : 1), `${character.category}: nivel ${level}`);
+    assert.ok(matches.length >= 3, `${character.category}: nivel ${level}`);
   }
 });
 
