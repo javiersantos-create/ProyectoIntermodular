@@ -377,8 +377,9 @@ socket.on('quiz:question', (question) => {
   };
   update(); interval = setInterval(update, 100);
   question.options.forEach((text, index) => {
-    const option = document.createElement('button'); option.type = 'button'; option.textContent = `${index + 1}. ${text}`;
+    const option = document.createElement('button'); option.type = 'button'; option.textContent = `${index + 1}. ${text}`; option.dataset.answer = text;
     option.addEventListener('click', () => {
+      option.classList.add('answer-selected');
       answers.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       socket.emit('quiz:answer', { token: question.token, index });
     });
@@ -394,7 +395,11 @@ document.addEventListener('keydown', (event) => {
 });
 socket.on('quiz:result', (result) => {
   clearInterval(interval); timerText.textContent = ''; questionProgress.value = 0; questionProgress.classList.remove('urgent');
-  answers.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+  answers.querySelectorAll('button').forEach((button) => {
+    button.disabled = true;
+    if (button.dataset.answer === result.correctAnswer) { button.classList.add('answer-correct'); button.setAttribute('aria-label', `${button.textContent}. Respuesta correcta`); }
+    else if (button.classList.contains('answer-selected')) { button.classList.add('answer-incorrect'); button.setAttribute('aria-label', `${button.textContent}. Respuesta incorrecta`); }
+  });
   resultText.textContent = result.outcome === 'correct' ? '¡Correcto!' : `${result.outcome === 'timeout' ? 'Tiempo agotado.' : 'Incorrecto.'} Respuesta: ${result.correctAnswer}.`;
 });
 form.addEventListener('submit', (event) => {

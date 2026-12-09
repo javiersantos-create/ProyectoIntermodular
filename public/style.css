@@ -16,6 +16,11 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .note { font-size: .9rem; } :focus-visible { outline: 3px solid #f6d66d; outline-offset: 3px; }
 .answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .answers button { min-height: 3rem; text-align: left; }
+.answers button.answer-selected { outline: 3px solid #fff0a5; outline-offset: -3px; }
+.answers button.answer-correct { opacity: 1; background: #64dfa5; color: #102a1b; }
+.answers button.answer-correct::after { content: ' ✓'; }
+.answers button.answer-incorrect { opacity: 1; background: #ff9a91; color: #3e1010; }
+.answers button.answer-incorrect::after { content: ' ✕'; }
 @media (hover: none) { .keyboard-hint { display: none; } }
 .health-row label { margin: .8rem 0 .2rem; font-size: .9rem; }
 .characters { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: .65rem; }
