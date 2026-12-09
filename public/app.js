@@ -465,7 +465,7 @@ socket.on('quiz:question', (question) => {
   });
 });
 document.addEventListener('keydown', (event) => {
-  if (!gameActive || quiz.hidden || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  if (!gameActive || quiz.hidden || gameGuide.isOpen() || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
   if (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target.tagName))) return;
   if (!/^[1-4]$/.test(event.key)) return;
   const option = answers.querySelectorAll('button')[Number(event.key) - 1];
