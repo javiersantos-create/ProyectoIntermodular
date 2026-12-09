@@ -21,7 +21,7 @@ Este procedimiento sirve para revisar la interfaz y una partida completa antes d
 
 ## Recorrido B: reconexión y abandono
 
-- [ ] En una partida entre dos cuentas, interrumpe brevemente la conexión de uno de los perfiles y restablécela antes de diez segundos, sin cerrar la pestaña. Comprueba que conserva su identidad y vida, y que llegan nuevas preguntas. El reloj general sigue contando.
+- [ ] En una partida entre dos cuentas, abre la guía en un perfil e interrumpe brevemente la conexión del otro; comprueba que la guía se cierra y se ve el aviso de reconexión. Después restablece la conexión antes de diez segundos, sin cerrar la pestaña. Comprueba que conserva su identidad y vida, y que llegan nuevas preguntas. El reloj general sigue contando.
 - [ ] En otra partida, mantén la desconexión más de diez segundos y comprueba que gana el rival conectado. Si antes se agota el reloj general, el resultado se decide por la vida restante.
 - [ ] En una revancha posterior, deja transcurrir el plazo sin aceptarla en ambos perfiles: debe cerrarse la sesión y volver al menú.
 
