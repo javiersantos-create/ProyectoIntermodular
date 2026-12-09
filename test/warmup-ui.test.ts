@@ -27,7 +27,8 @@ function setup() {
   vm.runInContext(readFileSync(path.resolve('public/warmup-ui.js'), 'utf8'), context);
   const controller = (context.createWarmupUI as (socket: unknown, elements: unknown) => {show: () => void; hide: () => void})(socket, elements);
   const tick = (ms: number) => { now += ms; [...timers.values()].forEach(callback => callback()); };
-  return { elements, controller, calls, tick };
+  const elapseWithoutTick = (ms: number) => { now += ms; };
+  return { elements, controller, calls, tick, elapseWithoutTick };
 }
 const question = { token: 'token-1', text: '¿Pregunta?', category: 'Historia', options: ['A', 'B', 'C', 'D'], durationMs: 10000 };
 
@@ -61,6 +62,14 @@ test('al agotarse el tiempo se desactivan respuestas y puede pedirse otra pregun
   assert.ok(e.answers.children.every(button => button.disabled));
   assert.equal(e.next.hidden, false); assert.equal(calls.length, 1);
   e.next.click(); assert.equal(calls[1].event, 'warmup:next');
+});
+
+test('un clic tardío no envía la respuesta aunque el temporizador se haya retrasado', () => {
+  const { elements: e, controller, calls, elapseWithoutTick } = setup();
+  controller.show(); e.next.click(); calls[0].respond(null, { ok: true, question });
+  elapseWithoutTick(10000); e.answers.children[0].click();
+  assert.equal(calls.length, 1); assert.ok(e.answers.children.every(button => button.disabled));
+  assert.match(e.result.textContent, /Tiempo agotado/); assert.equal(e.next.hidden, false);
 });
 
 test('si falla la red, la interfaz permite volver a intentarlo', () => {

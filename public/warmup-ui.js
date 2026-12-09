@@ -27,10 +27,12 @@
         const item = response.question;
         currentToken = item.token; next.hidden = true; next.textContent = 'Otra pregunta';
         category.textContent = item.category; question.textContent = item.text; result.textContent = '';
+        const end = performance.now() + item.durationMs;
         item.options.forEach((text, index) => {
           const button = document.createElement('button'); button.type = 'button'; button.textContent = `${index + 1}. ${text}`; button.dataset.answer = text;
           button.addEventListener('click', () => {
             if (!currentToken || panel.hidden) return;
+            if (performance.now() >= end) { update(); return; }
             const token = currentToken, answerGeneration = generation;
             currentToken = null; stopTimer(); disableAnswers(); button.classList.add('answer-selected'); timer.textContent = ''; result.textContent = 'Comprobando respuesta…';
             socket.timeout(5000).emit('warmup:answer', { token, index }, (answerError, answer) => {
@@ -47,7 +49,6 @@
           });
           answers.appendChild(button);
         });
-        const end = performance.now() + item.durationMs;
         const update = () => {
           const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
           timer.textContent = `Tiempo: ${seconds} s`;
