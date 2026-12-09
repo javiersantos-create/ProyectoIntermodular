@@ -19,7 +19,7 @@ type Player = { id: string; name: string; secret: string; accountId: string | nu
 type Config = { accountDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
-type Room = { kind: RoomKind; code: string | null; canJoin: () => boolean; isEmpty: () => boolean; attach: (socket: Socket) => { join: Handler; resume: Handler; detach: () => void } };
+type Room = { kind: RoomKind; code: string | null; canJoin: () => boolean; isEmpty: () => boolean; dispose: () => void; attach: (socket: Socket) => { join: Handler; resume: Handler; detach: () => void } };
 
 const botLevels: Record<BotLevel, { label: string; accuracy: number; minDelay: number; maxDelay: number }> = {
   easy: { label: 'Fácil', accuracy: 45, minDelay: 5500, maxDelay: 8000 },
@@ -47,11 +47,14 @@ export function createGameServer(options: Config = {}) {
   const app = express(), httpServer = createServer(app), io = new Server(httpServer);
   const accounts = new AccountStore(options.accountDbPath ?? ':memory:');
   installAuth(app, accounts, options.enforceGuestTrial ?? false);
-  httpServer.once('close', () => accounts.close());
   app.use(express.static(path.resolve(process.cwd(), 'public')));
   app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
   app.get('/api/characters', (_req, res) => res.json(characters));
   const rooms = new Set<Room>();
+  httpServer.once('close', () => {
+    for (const room of [...rooms]) room.dispose();
+    accounts.close();
+  });
   const privateRooms = new Map<string, Room>();
   const secretRooms = new Map<string, Room>();
   const attachments = new Map<string, { room: Room; detach: () => void }>();
@@ -404,7 +407,7 @@ export function createGameServer(options: Config = {}) {
     });
     return { join, resume, detach };
   };
-  room = { kind, code, canJoin: () => phase === 'waiting' && players.size < 2, isEmpty: () => players.size === 0, attach };
+  room = { kind, code, canJoin: () => phase === 'waiting' && players.size < 2, isEmpty: () => players.size === 0, dispose: () => closeSession('El servidor se está cerrando.'), attach };
   rooms.add(room);
   if (code) privateRooms.set(code, room);
   return room;
