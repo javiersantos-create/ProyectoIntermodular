@@ -30,6 +30,8 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .warmup-panel { padding: .8rem 1rem; border: 1px solid #536781; border-radius: 10px; background: #202f43; }
 .warmup-panel h3 { margin: .4rem 0; }
 @media (hover: none) { .keyboard-hint { display: none; } }
+.health-heart { color: #ff6b81; font-size: 1.15em; margin-right: .25rem; }
+.music-status { margin-left: .4rem; }
 .health-row label { margin: .8rem 0 .2rem; font-size: .9rem; }
 .characters { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: .65rem; }
 .characters button { padding: .4rem; text-align: center; background: #273f51; color: white; border: 1px solid #7294aa; }
@@ -90,7 +92,9 @@ progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
   body.in-combat #combat section { margin-top: .5rem; }
   body.in-combat .arena, body.in-combat .fighters { min-height: 85px; }
   body.in-combat .fighter img { width: 65px; height: 75px; }
-  body.in-combat .health-row label { margin: .2rem 0 0; }
+  body.in-combat .health-heart { color: #ff6b81; font-size: 1.15em; margin-right: .25rem; }
+.music-status { margin-left: .4rem; }
+.health-row label { margin: .2rem 0 0; }
   body.in-combat #combat .note { display: none; }
   body.in-combat #combat p, body.in-combat #quiz p { margin: .3rem 0; }
   body.in-combat button { min-height: 44px; padding: .45rem .6rem; }

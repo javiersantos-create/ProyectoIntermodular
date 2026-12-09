@@ -84,6 +84,18 @@ const warmupUI = createWarmupUI(socket, {
   next: document.querySelector('#warmup-next'),
 });
 const gameGuide = createGameGuide(document.querySelector('#game-guide'), document.querySelectorAll('.guide-open'), document.querySelector('#guide-close'));
+const battleMusic = createBattleMusic(window.AudioContext || window.webkitAudioContext);
+let musicEnabled = false;
+function renderMusic(message = '') {
+  document.querySelectorAll('.music-toggle').forEach(button => { button.setAttribute('aria-pressed', String(musicEnabled)); button.textContent = `Música: ${musicEnabled ? 'activada' : 'desactivada'}`; });
+  document.querySelectorAll('.music-status').forEach(status => { status.textContent = message; });
+}
+document.querySelectorAll('.music-toggle').forEach(button => button.addEventListener('click', async () => {
+  const buttons = document.querySelectorAll('.music-toggle'); buttons.forEach(item => { item.disabled = true; });
+  try { musicEnabled = await battleMusic.setEnabled(!musicEnabled); renderMusic(); }
+  catch { musicEnabled = false; renderMusic('La música no está disponible en este navegador.'); }
+  finally { buttons.forEach(item => { item.disabled = false; }); }
+}));
 
 function renderSound(message = '') {
   document.querySelectorAll('.sound-toggle').forEach(button => { button.setAttribute('aria-pressed', String(soundEnabled)); button.textContent = `Sonido: ${soundEnabled ? 'activado' : 'desactivado'}`; });
@@ -193,6 +205,7 @@ accountLogout.addEventListener('click', async () => {
 });
 
 function resetSession(text) {
+  battleMusic.setActive(false);
   gameGuide.close();
   warmupUI.hide();
   document.body.classList.remove('in-combat');
@@ -252,12 +265,15 @@ ultimateButton.addEventListener('click', () => {
 });
 
 function showHealth(players) {
+  battleMusic.setHealth(players);
   healthBars.replaceChildren();
   players.forEach((player) => {
     const row = document.createElement('div'); row.className = 'health-row';
     const label = document.createElement('label');
     const character = characters.find((item) => item.id === player.characterId);
-    label.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''} · ${character?.name ?? 'Sin elegir'}: ${player.health} / 100 · Racha: ${player.streak}`;
+    const heart = document.createElement('span'); heart.className = 'health-heart'; heart.setAttribute('aria-hidden', 'true'); heart.textContent = '♥';
+    const description = document.createElement('span'); description.textContent = ` Vida de ${player.name}${player.id === myId ? ' (YO)' : ''} · ${character?.name ?? 'Sin elegir'}: ${player.health} / 100 · Racha: ${player.streak}`;
+    label.append(heart, description);
     const bar = document.createElement('progress'); bar.max = 100; bar.value = player.health;
     bar.setAttribute('aria-label', `Vida de ${player.name}`);
     row.append(label, bar); healthBars.appendChild(row);
@@ -311,12 +327,14 @@ socket.on('match:started', (match) => {
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.add('in-combat');
   botOffer.hidden = true; lobbyControls.hidden = true;
+  battleMusic.setRemaining(match.durationMs); battleMusic.setActive(true);
   gameActive = true; privateState = null; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   characterSelect.hidden = true; combat.hidden = false; rematch.hidden = true; matchSummary.hidden = true; summaryPlayers.replaceChildren(); acceptRematch.hidden = false; acceptRematch.disabled = false; matchResult.textContent = ''; combatEvent.textContent = ''; message.textContent = '¡Combate en marcha!'; showHealth(match.players); showArena(match);
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
   const update = () => {
-    const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000));
+    const remaining = Math.max(0, end - performance.now()); battleMusic.setRemaining(remaining);
+    const seconds = Math.ceil(remaining / 1000);
     matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   };
   update(); matchInterval = setInterval(update, 250);
@@ -326,14 +344,15 @@ socket.on('match:resumed', (match) => {
   warmupUI.hide();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.add('in-combat');
+  battleMusic.setRemaining(match.durationMs); battleMusic.setActive(true);
   gameActive = true; renderPowers();
   characterSelect.hidden = true; combat.hidden = false; showHealth(match.players); showArena(match); message.textContent = '¡Los dos jugadores han vuelto!';
   clearInterval(matchInterval);
   const end = performance.now() + match.durationMs;
-  const update = () => { const seconds = Math.max(0, Math.ceil((end - performance.now()) / 1000)); matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
+  const update = () => { const remaining = Math.max(0, end - performance.now()); battleMusic.setRemaining(remaining); const seconds = Math.ceil(remaining / 1000); matchTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
   update(); matchInterval = setInterval(update, 250);
 });
-socket.on('match:paused', (state) => { gameGuide.close(); gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; combatConnection.textContent = `${state.message} El tiempo de combate sigue contando.`; combatConnection.hidden = false; });
+socket.on('match:paused', (state) => { battleMusic.setActive(false); gameGuide.close(); gameActive = false; renderPowers(); clearInterval(interval); quiz.hidden = true; message.textContent = state.message; combatConnection.textContent = `${state.message} El tiempo de combate sigue contando.`; combatConnection.hidden = false; });
 socket.on('match:offer-bot', () => { if (myId && !gameActive) botOffer.hidden = false; });
 socket.on('match:offer-cancelled', () => { botOffer.hidden = true; acceptBot.disabled = false; });
 acceptBot.addEventListener('click', () => {
@@ -374,6 +393,7 @@ socket.on('match:health', (state) => {
   if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${homeSpecial ? '¡Especial en su escenario! ' : state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
 });
 socket.on('match:finished', (match) => {
+  battleMusic.setActive(false);
   gameGuide.close();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.remove('in-combat');
@@ -434,6 +454,7 @@ socket.on('connect', async () => {
   });
 });
 socket.on('disconnect', () => {
+  battleMusic.setActive(false);
   gameGuide.close();
   warmupUI.hide();
   gameActive = false; renderPowers();
