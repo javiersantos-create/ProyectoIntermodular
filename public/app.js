@@ -275,14 +275,15 @@ function showHealth(players) {
   battleMusic.setHealth(players);
   healthBars.replaceChildren();
   players.forEach((player) => {
-    const row = document.createElement('div'); row.className = 'health-row';
+    const critical = player.health <= 25;
+    const row = document.createElement('div'); row.className = critical ? 'health-row critical' : 'health-row';
     const label = document.createElement('label');
     const character = characters.find((item) => item.id === player.characterId);
     const heart = document.createElement('span'); heart.className = 'health-heart'; heart.setAttribute('aria-hidden', 'true'); heart.textContent = '♥';
-    const description = document.createElement('span'); description.textContent = ` Vida de ${player.name}${player.id === myId ? ' (YO)' : ''} · ${character?.name ?? 'Sin elegir'}: ${player.health} / 100 · Racha: ${player.streak}`;
+    const description = document.createElement('span'); description.textContent = ` Vida de ${player.name}${player.id === myId ? ' (YO)' : ''} · ${character?.name ?? 'Sin elegir'}: ${player.health} / 100 · Racha: ${player.streak}${critical ? ' · ¡Vida crítica!' : ''}`;
     label.append(heart, description);
     const bar = document.createElement('progress'); bar.max = 100; bar.value = player.health;
-    bar.setAttribute('aria-label', `Vida de ${player.name}`);
+    bar.setAttribute('aria-label', `Vida de ${player.name}${critical ? ': vida crítica' : ''}`);
     row.append(label, bar); healthBars.appendChild(row);
   });
 }

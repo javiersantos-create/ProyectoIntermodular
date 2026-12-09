@@ -37,6 +37,15 @@ test('el especial y la victoria destacan solo en el escenario propio y se reinic
   const healthRows = get('#health-bars').children;
   assert.equal(healthRows.length, 2); assert.equal(healthRows[0].children[0].children[0].textContent, '♥');
   assert.match(healthRows[0].children[0].children[1].textContent, /Vida de Ana/);
+  const critical = players.map(player => player.id === 'dos' ? { ...player, health: 25 } : player);
+  emit('match:health', { players: critical, attackerId: 'uno', damage: 0, blocked: false });
+  assert.equal(get('#health-bars').children[0].className, 'health-row');
+  assert.equal(get('#health-bars').children[1].className, 'health-row critical');
+  assert.match(get('#health-bars').children[1].children[0].children[1].textContent, /25 \/ 100.*Vida crítica/);
+  const recovered = players.map(player => player.id === 'dos' ? { ...player, health: 26 } : player);
+  emit('match:health', { players: recovered, attackerId: 'uno', damage: 0, blocked: false });
+  assert.equal(get('#health-bars').children[1].className, 'health-row');
+  assert.doesNotMatch(get('#health-bars').children[1].children[0].children[1].textContent, /Vida crítica/);
   emit('match:health', { players, attackerId: 'uno', ultimate: true, damage: 25, blocked: false });
   assert.equal(get('#arena').classes.has('home-ultimate'), true);
   assert.equal(get('#arena-flair').hidden, false); assert.match(get('#arena-flair').textContent, /escenario/);
