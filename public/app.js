@@ -452,17 +452,24 @@ socket.on('quiz:question', (question) => {
     timerText.textContent = `Tiempo: ${Math.ceil(remaining / 1000)} s`;
     questionProgress.value = Math.min(100, 100 * remaining / question.durationMs);
     questionProgress.classList.toggle('urgent', remaining <= 3000);
+    if (remaining === 0) {
+      clearInterval(interval);
+      answers.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      resultText.textContent = 'Tiempo agotado. Esperando resultado…';
+    }
   };
-  update(); interval = setInterval(update, 100);
   question.options.forEach((text, index) => {
     const option = document.createElement('button'); option.type = 'button'; option.textContent = `${index + 1}. ${text}`; option.dataset.answer = text;
     option.addEventListener('click', () => {
+      if (performance.now() >= end) { update(); return; }
       option.classList.add('answer-selected');
       answers.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       socket.emit('quiz:answer', { token: question.token, index });
     });
     answers.appendChild(option);
   });
+  update();
+  if (performance.now() < end) interval = setInterval(update, 100);
 });
 document.addEventListener('keydown', (event) => {
   if (!gameActive || quiz.hidden || gameGuide.isOpen() || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
