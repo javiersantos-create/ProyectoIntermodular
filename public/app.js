@@ -47,6 +47,7 @@ const resultText = document.querySelector('#result');
 let interval;
 let matchInterval;
 let rematchInterval;
+let rematchDeadline = 0, rematchGeneration = 0, rematchAccepted = false;
 const combat = document.querySelector('#combat');
 const healthBars = document.querySelector('#health-bars');
 const matchTimer = document.querySelector('#match-timer');
@@ -214,6 +215,7 @@ accountLogout.addEventListener('click', async () => {
 });
 
 function resetSession(text) {
+  rematchGeneration++; rematchDeadline = 0; rematchAccepted = false;
   battleMusic.setActive(false);
   gameGuide.close();
   warmupUI.hide();
@@ -411,6 +413,7 @@ socket.on('match:health', (state) => {
   if (attacker && (state.damage > 0 || state.blocked)) combatEvent.textContent = `${attacker.name}: ${homeSpecial ? '¡Especial en su escenario! ' : state.ultimate ? '¡Ataque especial! ' : state.specialist ? '¡Especialidad! ' : ''}${state.blocked ? '¡Bloqueado por escudo!' : `${state.damage} de daño`}${state.healing ? ` y +${state.healing} de vida` : ''}.`;
 });
 socket.on('match:finished', (match) => {
+  rematchGeneration++; rematchDeadline = 0; rematchAccepted = false;
   battleMusic.setActive(false);
   gameGuide.close();
   combatConnection.hidden = true; combatConnection.textContent = '';
@@ -446,19 +449,32 @@ socket.on('match:finished', (match) => {
   }
   rematchMessage.textContent = `¿Quieres revancha? Hay ${Math.ceil(match.rematchMs / 1000)} segundos para que ambos acepten.`;
   clearInterval(rematchInterval);
-  const rematchEnd = performance.now() + match.rematchMs;
+  rematchDeadline = performance.now() + match.rematchMs;
   const updateRematch = () => {
-    const remaining = Math.max(0, Math.ceil((rematchEnd - performance.now()) / 1000));
+    const remaining = Math.max(0, Math.ceil((rematchDeadline - performance.now()) / 1000));
     rematchTimer.textContent = `Tiempo restante aproximado: ${remaining} s`;
     if (remaining === 0) { clearInterval(rematchInterval); acceptRematch.disabled = true; }
   };
   updateRematch(); rematchInterval = setInterval(updateRematch, 250);
 });
 socket.on('rematch:status', (state) => {
-  rematchMessage.textContent = state.accepted.includes(myId) ? 'Has aceptado. Esperando al rival…' : 'El rival ha pedido revancha. ¿Aceptas?';
+  rematchAccepted = state.accepted.includes(myId);
+  if (rematchAccepted) acceptRematch.disabled = true;
+  rematchMessage.textContent = rematchAccepted ? 'Has aceptado. Esperando al rival…' : 'El rival ha pedido revancha. ¿Aceptas?';
 });
 socket.on('session:closed', (state) => resetSession(state.reason));
-acceptRematch.addEventListener('click', () => { acceptRematch.disabled = true; socket.emit('rematch:accept', (result) => { if (!result.ok) acceptRematch.disabled = false; }); });
+acceptRematch.addEventListener('click', () => {
+  if (rematch.hidden || rematchAccepted || !rematchDeadline || performance.now() >= rematchDeadline) return;
+  const generation = rematchGeneration;
+  acceptRematch.disabled = true;
+  socket.timeout(3000).emit('rematch:accept', (error, result) => {
+    if (generation !== rematchGeneration || rematch.hidden || rematchAccepted || performance.now() >= rematchDeadline) return;
+    if (error || !result?.ok) {
+      acceptRematch.disabled = false;
+      rematchMessage.textContent = error ? 'No se pudo confirmar la revancha. Inténtalo de nuevo.' : result?.error || 'No se pudo aceptar la revancha. Inténtalo de nuevo.';
+    }
+  });
+});
 declineRematch.addEventListener('click', () => socket.emit('rematch:decline'));
 
 socket.on('connect', async () => {
