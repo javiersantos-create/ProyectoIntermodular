@@ -40,4 +40,6 @@ Para probar desde otro dispositivo en la misma red, usa la dirección local del 
 
 `npm run check` revisa los tipos y `npm test` ejecuta las pruebas automáticas de la sala, las reglas y el rival simulado. En combate se permite recuperar la sesión desde la misma pestaña durante los 10 segundos de reconexión; si el servidor se reinicia, la sesión se pierde.
 
-Al cerrar Socket.IO de forma controlada, se cancelan los temporizadores de las salas antes de cerrar la base de datos. Una partida que se interrumpe por el cierre no se termina ni se guarda como resultado; si una prueba de invitado ya había comenzado, se considera utilizada. Esto no añade un protocolo de apagado para señales del sistema ni sustituye las copias de seguridad de la base o la protección ante caídas inesperadas.
+Al cerrar Socket.IO de forma controlada, se cancelan los temporizadores de las salas antes de cerrar la base de datos. El arranque normal también solicita ese cierre al recibir Ctrl+C (SIGINT) o SIGTERM. Una partida que se interrumpe por el cierre no se termina ni se guarda como resultado; si una prueba de invitado ya había comenzado, se considera utilizada. Esto no sustituye las copias de seguridad ni garantiza la recuperación ante cortes de corriente, cierres forzados o caídas inesperadas.
+
+De forma opcional, `TRIVIA_DATA_DIR` permite elegir la carpeta de la base de datos y `PORT` el puerto; `PORT=0` solicita un puerto libre y se muestra el puerto elegido. La carpeta alternativa puede estar fuera de `data/`: comprueba que la base y sus copias no se incluyan en Git.
