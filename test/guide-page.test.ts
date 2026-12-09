@@ -1,0 +1,18 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createGameServer } from '../src/server';
+
+test('el servidor entrega la guía y la carga antes de la aplicación', async (t) => {
+  const server = createGameServer();
+  await new Promise<void>(resolve => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  t.after(() => server.io.close());
+  const url = `http://127.0.0.1:${address.port}`;
+  const response = await fetch(url); assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.ok(html.indexOf('src="/guide.js"') >= 0 && html.indexOf('src="/guide.js"') < html.indexOf('src="/app.js"'));
+  assert.match(html, /id="game-guide" aria-labelledby="guide-title"/);
+  assert.equal((html.match(/class="guide-open"/g) ?? []).length, 2);
+  const script = await fetch(`${url}/guide.js`); assert.equal(script.status, 200);
+  assert.match(script.headers.get('content-type') ?? '', /javascript/);
+});
