@@ -1,0 +1,35 @@
+# Pruebas manuales de Trivia Fighter
+
+Este procedimiento sirve para revisar la interfaz y una partida completa antes de la entrega. Las casillas sin marcar son trabajo pendiente; las pruebas automáticas no sustituyen una prueba en navegador real. Anota el resultado en `REGISTRO_PRUEBAS.md`, sin escribir contraseñas ni datos privados.
+
+## Preparación
+
+1. Necesitas Node.js 24 o superior y las dependencias del proyecto. En su carpeta, ejecuta `npm install` si todavía no están instaladas y luego `npm run dev`. Abre la dirección local que indique la consola; normalmente es `http://localhost:3000`. Detén el servidor con Ctrl+C al terminar.
+2. Para no mezclar cuentas ni consumir pruebas existentes, usa dos perfiles de navegador independientes o dos navegadores distintos. Dos pestañas del mismo perfil comparten cookies y pueden compartir cuenta o prueba de invitado. Si pruebas en móviles, cada dispositivo debe poder acceder al servidor por la red local; `localhost` en el móvil se refiere al propio móvil.
+3. Para practicar sin afectar a la base habitual, inicia el servidor con una carpeta vacía de datos de prueba mediante `TRIVIA_DATA_DIR`. En macOS o Linux, por ejemplo, `mkdir -p /tmp/trivia-pruebas` y después `TRIVIA_DATA_DIR=/tmp/trivia-pruebas npm run dev`. Una carpeta ya usada conserva sus cuentas y pruebas; usa otra carpeta vacía si necesitas empezar de nuevo. No borres la base habitual. La base aislada contiene datos de prueba y también debe mantenerse fuera de Git.
+4. Para pruebas repetidas y revanchas, crea dos cuentas de prueba diferentes con contraseñas de al menos 12 caracteres. Cada perfil debe iniciar sesión con su propia cuenta. No reutilices contraseñas personales ni las apuntes en el registro.
+
+## Recorrido A: cuenta, sala privada y combate
+
+- [ ] Registra dos usuarios diferentes y verifica que se muestran con `@`. Cierra sesión en uno de los perfiles e intenta registrar de nuevo el primer nombre, también cambiando mayúsculas/minúsculas: debe aparecer un error y no crearse otro usuario. Después vuelve a iniciar sesión con su propia cuenta.
+- [ ] En el primer perfil, elige «Crear sala privada» y copia el código. En el segundo, selecciona «Unirme con código» e introduce ese código. Comprueba que cada uno ve «(YO)» solo junto a su nombre.
+- [ ] El primer jugador elige personaje y abre «Empezar trivia» mientras espera; responde y comprueba el resultado. Cuando el segundo elija personaje y empiece el combate, la trivia de espera debe desaparecer.
+- [ ] En combate, acierta, falla y deja una pregunta sin responder. Comprueba el tiempo de diez segundos, los indicadores de respuesta y que solo un acierto causa un ataque. Comprueba que cada jugador tiene dos comodines distintos.
+- [ ] Abre «Cómo jugar» y comprueba que indica que el reloj sigue. Ciérrala con el botón y vuelve a abrirla para probar Escape. Verifica que las preguntas y el combate continúan. Revisa foco y legibilidad; el reloj no se detiene.
+- [ ] Prueba los comodines disponibles y, si logras cargarlo, el ataque especial. Observa si los efectos del escenario propio son visibles; si no ocurre durante esta partida, anota que queda pendiente, sin marcarlo como superado.
+- [ ] Al finalizar, comprueba el resultado y el resumen. Ambos jugadores aceptan la revancha dentro de los 15 segundos: debe comenzar otra partida con salud restablecida. Comprueba después el historial de cada cuenta y sus filtros.
+
+## Recorrido B: reconexión y abandono
+
+- [ ] En una partida entre dos cuentas, interrumpe brevemente la conexión de uno de los perfiles y restablécela antes de diez segundos, sin cerrar la pestaña. Comprueba que conserva su identidad y vida, y que llegan nuevas preguntas. El reloj general sigue contando.
+- [ ] En otra partida, mantén la desconexión más de diez segundos y comprueba que gana el rival conectado. Si antes se agota el reloj general, el resultado se decide por la vida restante.
+- [ ] En una revancha posterior, deja transcurrir el plazo sin aceptarla en ambos perfiles: debe cerrarse la sesión y volver al menú.
+
+## Recorrido C: invitado, IA y dispositivos
+
+- [ ] En un perfil de prueba independiente sin sesión y con prueba de invitado disponible, inicia una partida contra la IA. Al terminar, comprueba que se pide una cuenta para volver a jugar o pedir revancha. La prueba se consume al empezar el combate.
+- [ ] Con una cuenta, juega contra la IA, comprueba sus niveles y pide revancha. Si se busca rival humano, la oferta de IA aparece tras unos 20 segundos de espera si nadie se une.
+- [ ] En móvil real, prueba horizontal y vertical: en vertical aparece el aviso de girar y el tiempo sigue. Comprueba lectura, botones táctiles, desplazamiento de la guía y ausencia de elementos inaccesibles. Registra modelo, sistema y navegador.
+- [ ] Comprueba sonido activado/desactivado y animaciones activadas/desactivadas; prueba también la preferencia del sistema para reducir movimiento. Anota cualquier bloqueo de audio o problema visual.
+
+No publiques el servidor de pruebas en Internet. Un caso fallido o no probado debe quedar identificado en el registro antes de dar por terminada la entrega.
