@@ -3,6 +3,7 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } from 'no
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 export type Account = { id: string; username: string };
+export type MatchRecord = { userId: string; outcome: 'win' | 'loss' | 'draw' | 'cancelled'; reason: 'ko' | 'time' | 'abandon'; mode: 'bot' | 'human'; correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
 
 export function canonicalUsername(input: unknown): string | null {
   if (typeof input !== 'string') return null;
@@ -23,7 +24,9 @@ export class AccountStore {
     this.db.exec(`PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS guest_trials (token_hash TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS guest_trials (token_hash TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS match_history (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, played_at INTEGER NOT NULL, outcome TEXT NOT NULL, reason TEXT NOT NULL, mode TEXT NOT NULL, correct INTEGER NOT NULL, incorrect INTEGER NOT NULL, timeout INTEGER NOT NULL, best_streak INTEGER NOT NULL, damage_dealt INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS match_history_user ON match_history(user_id, played_at DESC);`);
   }
   isReserved(name: unknown): boolean {
     const username = canonicalUsername(name);
@@ -86,6 +89,22 @@ export class AccountStore {
       }
       this.db.exec('COMMIT'); return true;
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+  recordMatches(records: MatchRecord[]): void {
+    if (!records.length) return;
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const insert = this.db.prepare('INSERT INTO match_history VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      const prune = this.db.prepare('DELETE FROM match_history WHERE user_id = ? AND rowid NOT IN (SELECT rowid FROM match_history WHERE user_id = ? ORDER BY played_at DESC, rowid DESC LIMIT 100)');
+      for (const record of records) {
+        insert.run(randomUUID(), record.userId, Date.now(), record.outcome, record.reason, record.mode, record.correct, record.incorrect, record.timeout, record.bestStreak, record.damageDealt);
+        prune.run(record.userId, record.userId);
+      }
+      this.db.exec('COMMIT');
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+  matchHistory(userId: string) {
+    return this.db.prepare('SELECT id, played_at AS playedAt, outcome, reason, mode, correct, incorrect, timeout, best_streak AS bestStreak, damage_dealt AS damageDealt FROM match_history WHERE user_id = ? ORDER BY played_at DESC, rowid DESC LIMIT 20').all(userId);
   }
   close(): void { this.db.close(); }
 }
