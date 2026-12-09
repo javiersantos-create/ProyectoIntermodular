@@ -43,3 +43,26 @@ test('la música informa del fallo si no hay audio o el navegador lo bloquea', a
   class Blocked { state = 'suspended'; async resume() {} }
   await assert.rejects(scope.createBattleMusic(Blocked).setEnabled(true), /Audio bloqueado/);
 });
+
+test('el volumen ajusta las notas y el cero las silencia sin perder el ritmo', async () => {
+  const timers = new Map<number, () => void>(), peaks: number[] = [];
+  let id = 0, notes = 0;
+  class Audio {
+    state = 'running'; currentTime = 0; destination = {};
+    async resume() {}
+    createOscillator() { return { frequency: { setValueAtTime() {} }, connect() {}, disconnect() {}, start() { notes++; }, stop() {}, onended: null }; }
+    createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime(value: number) { peaks.push(value); } }, connect() {}, disconnect() {} }; }
+  }
+  const scope = vm.createContext({ setTimeout: (callback: () => void) => { timers.set(++id, callback); return id; }, clearTimeout: (timer: number) => timers.delete(timer) });
+  vm.runInContext(readFileSync('public/battle-music.js', 'utf8'), scope);
+  const music = scope.createBattleMusic(Audio);
+  music.setActive(true); await music.setEnabled(true);
+  assert.equal(peaks[0], 0.025);
+  const tick = () => { const [key, fn] = [...timers.entries()][0]; timers.delete(key); fn(); };
+  music.setVolume(0); tick(); assert.equal(notes, 1); assert.equal(timers.size, 1);
+  music.setVolume(1); tick(); assert.equal(notes, 2); assert.equal(peaks[2], 0.05);
+  music.setVolume(99); tick(); assert.equal(peaks[4], 0.05);
+  music.setVolume(Number.NaN); tick(); assert.equal(peaks[6], 0.05);
+  music.setVolume(-1); tick(); assert.equal(notes, 4); assert.equal(timers.size, 1);
+  await music.setEnabled(false); assert.equal(timers.size, 0);
+});
