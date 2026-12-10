@@ -66,3 +66,20 @@ test('acceso por correo crea una sesión y rechaza duplicados y contraseñas inc
   assert.equal((await post('login', { email: 'prueba@example.com', password: 'contraseña incorrecta' })).status, 401);
   assert.equal((await post('login', { email: 'PRUEBA@example.com', password: 'contraseña segura 123' })).status, 200);
 });
+
+test('las cookies solo confían en HTTPS reenviado cuando se habilita el proxy local', async (t) => {
+  const direct = createGameServer({ enforceGuestTrial: true });
+  const proxied = createGameServer({ enforceGuestTrial: true, trustLoopbackProxy: true });
+  await Promise.all([new Promise<void>(resolve => direct.httpServer.listen(0, '127.0.0.1', resolve)), new Promise<void>(resolve => proxied.httpServer.listen(0, '127.0.0.1', resolve))]);
+  t.after(() => { direct.io.close(); proxied.io.close(); });
+  const request = async (server: typeof direct, proto: string) => {
+    const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+    return fetch(`http://127.0.0.1:${address.port}/api/auth/me`, { headers: { 'x-forwarded-proto': proto } });
+  };
+  const untrusted = (await request(direct, 'https')).headers.get('set-cookie')!;
+  const trusted = (await request(proxied, 'https')).headers.get('set-cookie')!;
+  const http = (await request(proxied, 'http')).headers.get('set-cookie')!;
+  assert.doesNotMatch(untrusted, /; Secure/i);
+  assert.match(trusted, /; Secure/i); assert.match(trusted, /HttpOnly/i); assert.match(trusted, /SameSite=Strict/i);
+  assert.doesNotMatch(http, /; Secure/i);
+});

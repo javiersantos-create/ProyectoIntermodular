@@ -99,3 +99,5 @@ Al terminar una partida, cada jugador ve su pantalla de victoria o derrota con l
 Cada resultado tiene un efecto sonoro sintetizado distinto: victoria ascendente, derrota descendente y empate equilibrado. Se escuchan si el sonido está activado en ajustes y el navegador permite audio.
 
 Para preparar la exposición, consulta `GUIA_DEFENSA_PROYECTO.md`: arquitectura, bases de datos, conexión de dos jugadores, preguntas frecuentes y límites de la demostración.
+
+La configuración de HTTPS mediante un proxy local de confianza y la demostración temporal por Internet se explican en `GUIA_INTERNET.md`. Esta configuración es para pruebas; no convierte el proyecto en un servicio público permanente.

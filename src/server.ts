@@ -18,7 +18,7 @@ type BotLevel = 'easy' | 'normal' | 'hard';
 type MatchStats = { correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
 const emptyStats = (): MatchStats => ({ correct: 0, incorrect: 0, timeout: 0, bestStreak: 0, damageDealt: 0 });
 type Player = { id: string; name: string; secret: string; accountId: string | null; guestToken: string | null; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; stats: MatchStats; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
-type Config = { accountDbPath?: string; questionDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
+type Config = { trustLoopbackProxy?: boolean; accountDbPath?: string; questionDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
 type Room = { kind: RoomKind; code: string | null; canJoin: () => boolean; isEmpty: () => boolean; dispose: () => void; attach: (socket: Socket) => { join: Handler; resume: Handler; detach: () => void } };
@@ -47,6 +47,8 @@ function shuffleCategories(categories: string[]): string[] {
 
 export function createGameServer(options: Config = {}) {
   const app = express(), httpServer = createServer(app), io = new Server(httpServer);
+  // Solo se confía en un proxy local cuando el despliegue lo configura expresamente.
+  if (options.trustLoopbackProxy) app.set('trust proxy', 'loopback');
   const accounts = new AccountStore(options.accountDbPath ?? ':memory:');
   const questionStore = new QuestionStore(options.questionDbPath ?? ':memory:', seedQuestions);
   const questions = questionStore.all();
@@ -492,9 +494,12 @@ if (require.main === module) {
   const rawPort = process.env.PORT ?? '3000';
   if (!/^\d+$/.test(rawPort) || Number(rawPort) > 65535) throw new Error('PORT debe ser un número entre 0 y 65535.');
   const port = Number(rawPort);
+  const trustLoopbackProxy = process.env.TRIVIA_TRUST_LOOPBACK_PROXY === '1';
+  const host = process.env.TRIVIA_HOST || '0.0.0.0';
+  if (trustLoopbackProxy && host !== '127.0.0.1' && host !== '::1') throw new Error('El proxy local exige TRIVIA_HOST=127.0.0.1 o ::1.');
   const dataDir = path.resolve(process.env.TRIVIA_DATA_DIR || path.join(process.cwd(), 'data'));
   mkdirSync(dataDir, { recursive: true });
-  const server = createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), questionDbPath: path.join(dataDir, 'questions.sqlite'), enforceGuestTrial: true });
+  const server = createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), questionDbPath: path.join(dataDir, 'questions.sqlite'), enforceGuestTrial: true, trustLoopbackProxy });
   let stopping = false;
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
     if (stopping) return;
@@ -505,7 +510,7 @@ if (require.main === module) {
       else console.log('Servidor cerrado.');
     }).catch(() => { console.error('No se pudo cerrar el servidor correctamente.'); process.exitCode = 1; });
   });
-  server.httpServer.listen(port, () => {
+  server.httpServer.listen(port, host, () => {
     const address = server.httpServer.address();
     const actualPort = address && typeof address !== 'string' ? address.port : port;
     console.log(`Trivia Fighter: http://localhost:${actualPort}`);
