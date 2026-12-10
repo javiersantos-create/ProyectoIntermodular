@@ -12,6 +12,24 @@ body.home-visible { display: block; overflow: hidden; background: #070b16; }
 #home-return { margin: .5rem 0; background: #273f51; color: white; }
 @media (max-height: 400px) { .home-actions { gap: .2rem; bottom: max(1%, env(safe-area-inset-bottom)); } .home-actions button { min-height: 44px; padding: .35rem 1rem; } }
 
+/* Acceso inspirado en el diseño aportado; los proveedores aún no están conectados. */
+#sign-in-dialog { box-sizing: border-box; width: min(94vw, 390px); max-height: min(94dvh, 590px); overflow-y: auto; padding: 1.25rem; border: 0; border-radius: 20px; background: #fff; color: #17212f; color-scheme: light; box-shadow: 0 18px 70px #000b; }
+#sign-in-dialog::backdrop { background: #060c1bc9; }
+.sign-in-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.sign-in-heading h2 { margin: 0; font-size: 1.3rem; }
+#sign-in-dialog .sign-in-close { min-width: 44px; min-height: 44px; padding: 0; background: #f0f1f3; color: #273342; font-size: 1.6rem; border-radius: 50%; }
+#sign-in-description { margin: .2rem 0 1rem; color: #5a6674; font-size: .9rem; }
+.sign-in-options { display: grid; gap: .65rem; }
+#sign-in-dialog .sign-in-option { position: relative; display: flex; align-items: center; justify-content: center; min-height: 46px; width: 100%; padding: .5rem 2.8rem; border-radius: 999px; font-size: .95rem; font-weight: 700; }
+#sign-in-dialog .sign-in-google { background: #f0eff1; color: #475361; }
+#sign-in-dialog .sign-in-apple { background: #050505; color: #fff; }
+#sign-in-dialog .sign-in-email { background: #fff; color: #475361; border: 1px solid #d5d9de; }
+.provider-icon { position: absolute; left: 1rem; width: 22px; height: 22px; }
+.google-icon { font-weight: 900; font-size: 1.35rem; line-height: 22px; background: conic-gradient(#4285f4 0 25%, #34a853 25% 48%, #fbbc05 48% 68%, #ea4335 68% 85%, #4285f4 85%); color: transparent; background-clip: text; -webkit-background-clip: text; }
+#sign-in-dialog .provider-message { min-height: 1.3em; margin: .75rem 0 .4rem; color: #526170; font-size: .78rem; text-align: center; }
+#sign-in-dialog .existing-account { display: block; min-height: 44px; margin: 0 auto; padding: .4rem .8rem; color: #165c85; background: transparent; text-decoration: underline; font-size: .86rem; }
+@media (max-height: 400px) { #sign-in-dialog { padding: .65rem 1rem; } .sign-in-heading h2 { font-size: 1.1rem; } #sign-in-description { margin: 0 0 .35rem; } .sign-in-options { gap: .3rem; } #sign-in-dialog .sign-in-option { min-height: 44px; } #sign-in-dialog .provider-message { margin: .3rem 0 0; } }
+
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: linear-gradient(#080e1a88, #080e1acc), url("/assets/pantallaPrincipal/pantallaPrincipal.jpeg") center / cover fixed no-repeat; }
 body.in-combat { background: #101521; }
 .menu-brand { text-align: center; }
