@@ -1,6 +1,14 @@
 :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101521; color: #f1f5ff; }
 .rotate-notice { display: none; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: linear-gradient(#080e1a88, #080e1acc), url("/assets/pantallaPrincipal/pantallaPrincipal.jpeg") center / cover fixed no-repeat; }
+body.in-combat { background: #101521; }
+.menu-brand { text-align: center; }
+.menu-brand h1 { margin: 0; }
+.menu-brand img { display: block; width: min(100%, 300px); max-height: 270px; object-fit: contain; margin: 0 auto; border-radius: 1rem; box-shadow: 0 0 30px #61d9ff55; }
+.menu-brand p { margin: .4rem 0 1rem; }
+.account-settings { margin: 1rem 0; padding: .8rem; border: 1px solid #536781; border-radius: 8px; background: #192335dd; }
+.account-settings summary { cursor: pointer; color: #81dfd0; font-weight: 700; }
+.account-settings summary:focus-visible { outline: 3px solid #f6d66d; outline-offset: 3px; }
 main { box-sizing: border-box; width: min(94%, 620px); padding: 2rem; border: 1px solid #34435d; border-radius: 18px; background: #192335; }
 .eyebrow { font-size: .75rem; letter-spacing: .15em; color: #81dfd0; font-weight: 700; }
 h1 { margin-bottom: .3rem; } h2 { font-size: 1.1rem; display: flex; justify-content: space-between; }
@@ -55,25 +63,27 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 .fighter:nth-child(2) img { transform: scaleX(-1); }
 .fighter span { display: block; padding: .2rem .4rem; border-radius: .4rem; background: #0a1021bf; }
 /* Preparación, avance, impacto y recuperación de cada golpe. */
+.fighter.fighter-attacking img { filter: drop-shadow(-14px 0 6px #ffc86a99) drop-shadow(0 8px 8px #0009); }
+.fighter:nth-child(2).fighter-attacking img { filter: drop-shadow(14px 0 6px #77dcff99) drop-shadow(0 8px 8px #0009); }
 .fighter.fighter-attacking { animation: fighter-attack-left .68s cubic-bezier(.2,.7,.25,1); }
 .fighter:nth-child(2).fighter-attacking { animation: fighter-attack-right .68s cubic-bezier(.2,.7,.25,1); }
-.fighter.fighter-hit { animation: fighter-hit-left .48s ease-out .17s both; }
-.fighter:nth-child(2).fighter-hit { animation: fighter-hit-right .48s ease-out .17s both; }
-.fighter.fighter-blocking { animation: fighter-block .5s ease-out .17s both; }
+.fighter.fighter-hit { animation: fighter-hit-left .48s ease-out .29s both; }
+.fighter:nth-child(2).fighter-hit { animation: fighter-hit-right .48s ease-out .29s both; }
+.fighter.fighter-blocking { animation: fighter-block .5s ease-out .29s both; }
 @keyframes fighter-idle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@keyframes fighter-attack-left { 0% { transform: translateX(0); } 20% { transform: translate(-12px, 2px) scale(.97); } 43%, 52% { transform: translate(clamp(30px, 8vw, 65px), -8px) scale(1.13) rotate(3deg); } 100% { transform: translateX(0); } }
-@keyframes fighter-attack-right { 0% { transform: translateX(0); } 20% { transform: translate(12px, 2px) scale(.97); } 43%, 52% { transform: translate(calc(-1 * clamp(30px, 8vw, 65px)), -8px) scale(1.13) rotate(-3deg); } 100% { transform: translateX(0); } }
+@keyframes fighter-attack-left { 0% { transform: translateX(0); } 20% { transform: translate(-12px, 2px) scale(.97); } 43%, 52% { transform: translate(clamp(40px, 12vw, 100px), -8px) scale(1.13) rotate(3deg); } 100% { transform: translateX(0); } }
+@keyframes fighter-attack-right { 0% { transform: translateX(0); } 20% { transform: translate(12px, 2px) scale(.97); } 43%, 52% { transform: translate(calc(-1 * clamp(40px, 12vw, 100px)), -8px) scale(1.13) rotate(-3deg); } 100% { transform: translateX(0); } }
 @keyframes fighter-hit-left { 35% { transform: translate(-20px, -4px) rotate(-5deg); filter: brightness(1.7); } 70% { transform: translateX(5px); } }
 @keyframes fighter-hit-right { 35% { transform: translate(20px, -4px) rotate(5deg); filter: brightness(1.7); } 70% { transform: translateX(-5px); } }
 @keyframes fighter-block { 35% { transform: scale(.96); filter: drop-shadow(0 0 16px #80dfff) brightness(1.3); } }
-.combat-impact { position: absolute; z-index: 4; top: 43%; font-size: clamp(1.3rem, 5vw, 2.4rem); font-weight: 900; color: #fff3a1; text-shadow: 0 2px 2px #4e0b0b, 0 0 14px #ff6040; pointer-events: none; animation: impact-number .6s ease-out .15s both; }
+.combat-impact { position: absolute; z-index: 4; top: 43%; font-size: clamp(1.3rem, 5vw, 2.4rem); font-weight: 900; color: #fff3a1; text-shadow: 0 2px 2px #4e0b0b, 0 0 14px #ff6040; pointer-events: none; animation: impact-number .55s ease-out .29s both; }
 .combat-impact[hidden] { display: none; }
 .combat-impact.impact-left { left: 18%; } .combat-impact.impact-right { right: 18%; }
 .combat-impact.impact-blocked { color: #b6f4ff; text-shadow: 0 2px 2px #092946, 0 0 15px #42c7ff; }
 .combat-impact.impact-special { font-size: clamp(1.7rem, 6vw, 3rem); color: #fff; }
 .combat-impact::before { content: ''; position: absolute; z-index: -1; inset: -1.2rem; background: radial-gradient(circle, #fff9, #ffbd5377 35%, transparent 70%); border-radius: 50%; }
 @keyframes impact-number { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: translateY(-30px) scale(1); } }
-.arena.impact-shake:not(.ultimate-hit) { animation: arena-shake .36s ease-out .16s; }
+.arena.impact-shake:not(.ultimate-hit) { animation: arena-shake .36s ease-out .29s; }
 @keyframes arena-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
 .powerups { display: flex; gap: .5rem; flex-wrap: wrap; }
 .powerups button { background: #d0b8ff; color: #1b1634; }
@@ -86,9 +96,10 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 @keyframes ultimate-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 5px #ffe28a, 0 0 35px #db73ff; } }
 @keyframes home-special { 0%, 100% { box-shadow: inset 0 0 0 2px #ffe28a; } 40% { box-shadow: inset 0 0 0 5px #ffe28a, inset 0 0 45px #ce69df; } }
 @media (prefers-reduced-motion: reduce) { .arena.fogged .fighters { filter: none; opacity: .65; } .arena.ultimate-hit { animation: none; outline: 3px solid #ffe28a; } }
+body.reduce-effects .fighter.fighter-attacking img { filter: drop-shadow(0 8px 8px #0009); }
 body.reduce-effects .fighter, body.reduce-effects .combat-impact, body.reduce-effects .arena.impact-shake, body.reduce-effects .arena.ultimate-hit, body.reduce-effects .arena.ultimate-hit::after { animation: none !important; }
 body.reduce-effects .arena.ultimate-hit::after { display: none; }
-@media (prefers-reduced-motion: reduce) { .fighter, .combat-impact, .arena.impact-shake, .arena.ultimate-hit::after { animation: none !important; } .arena.ultimate-hit::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { .fighter.fighter-attacking img { filter: drop-shadow(0 8px 8px #0009); } .fighter, .combat-impact, .arena.impact-shake, .arena.ultimate-hit::after { animation: none !important; } .arena.ultimate-hit::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { .arena.ultimate-hit.home-ultimate { animation: none; outline: 3px solid #ffe28a; } }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 #question-progress { height: .55rem; }
@@ -113,7 +124,9 @@ progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
 /* Dos columnas mantienen la pregunta y la arena juntas en móviles apaisados. */
 @media (orientation: landscape) and (hover: none) and (pointer: coarse) and (max-height: 600px) {
   body { display: block; }
-  main { width: min(100%, 1000px); margin: 0 auto; padding: .8rem; }
+  main { width: min(100%, 1000px); margin: 0 auto; padding: .8rem; background: #192335dd; }
+  body:not(.in-combat) .menu-brand img { width: 130px; max-height: 115px; }
+  body:not(.in-combat) .menu-brand p { margin: .2rem 0 .5rem; }
   body.in-combat main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; align-items: start; }
   body.in-combat main > :not(#combat):not(#quiz) { display: none; }
   body.in-combat #combat, body.in-combat #quiz { margin: 0; min-width: 0; }
