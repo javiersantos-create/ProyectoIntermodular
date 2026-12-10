@@ -444,6 +444,7 @@ socket.on('match:finished', (match) => {
   const winner = match.players.find((player) => player.id === match.winnerId);
   document.body.classList.remove('result-victory', 'result-defeat', 'result-draw');
   document.body.classList.add(!winner ? 'result-draw' : winner.id === myId ? 'result-victory' : 'result-defeat');
+  if (soundEnabled) playResultJingle(audioContext, !winner ? 'draw' : winner.id === myId ? 'victory' : 'defeat');
   resultPlayers.replaceChildren();
   const orderedPlayers = [...match.players].sort((a, b) => Number(b.id === myId) - Number(a.id === myId));
   orderedPlayers.forEach((player) => { const badge = document.createElement('span'); badge.className = 'result-player'; badge.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''}`; resultPlayers.appendChild(badge); });

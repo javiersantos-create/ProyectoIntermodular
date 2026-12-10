@@ -54,3 +54,5 @@ No publiques el servidor de pruebas en Internet. Un caso fallido o no probado de
 - [ ] En dos jugadores, comprueba que quien gana ve victoria y quien pierde ve derrota; en empate, la imagen de empate. Abre y cierra Estadísticas y revisa ambos nombres, revancha, menú y ajustes.
 
 - [ ] En cada escenario, comprueba en ordenador y móvil horizontal que los pies de los personajes coinciden visualmente con el suelo y que los nombres y las respuestas siguen visibles.
+
+- [ ] Activa el sonido desde ajustes y comprueba los efectos diferentes de victoria, derrota y empate; siléncialo y comprueba que no suenan. Repite en móvil.

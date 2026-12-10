@@ -95,3 +95,7 @@ En combate, los comodines y el ataque especial están visibles; el botón avisa 
 En horizontal, el escenario ocupa el fondo de la batalla y los luchadores se sitúan cerca de las preguntas. Al terminar, el resultado y las estadísticas se agrupan en el centro; en pantallas pequeñas el resumen puede desplazarse.
 
 Al terminar una partida, cada jugador ve su pantalla de victoria o derrota con los nombres de ambos; si hay empate se muestra la imagen de empate. El botón Estadísticas abre y cierra el resumen de los dos jugadores.
+
+Cada resultado tiene un efecto sonoro sintetizado distinto: victoria ascendente, derrota descendente y empate equilibrado. Se escuchan si el sonido está activado en ajustes y el navegador permite audio.
+
+Para preparar la exposición, consulta `GUIA_DEFENSA_PROYECTO.md`: arquitectura, bases de datos, conexión de dos jugadores, preguntas frecuentes y límites de la demostración.
