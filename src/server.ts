@@ -46,7 +46,18 @@ function shuffleCategories(categories: string[]): string[] {
 }
 
 export function createGameServer(options: Config = {}) {
-  const app = express(), httpServer = createServer(app), io = new Server(httpServer);
+  const app = express(), httpServer = createServer(app);
+  const io = new Server(httpServer, {
+    maxHttpBufferSize: 16 * 1024,
+    allowRequest: (request, callback) => {
+      const origin = request.headers.origin;
+      if (!origin) return callback(null, true); // Clientes sin cabecera Origin, como pruebas de servidor.
+      try {
+        const parsed = new URL(origin);
+        callback(null, (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host === request.headers.host);
+      } catch { callback(null, false); }
+    },
+  });
   // Solo se confía en un proxy local cuando el despliegue lo configura expresamente.
   if (options.trustLoopbackProxy) app.set('trust proxy', 'loopback');
   const accounts = new AccountStore(options.accountDbPath ?? ':memory:');

@@ -32,3 +32,5 @@ La carpeta `trivia-demo-datos` conserva sus bases de datos entre reinicios. No l
 ## Antes de invitar al público de forma permanente
 
 Se necesita una infraestructura con almacenamiento persistente, dominio estable y HTTPS, copias y restauración probadas, revisión de seguridad y privacidad, verificación y recuperación del correo, límites de abuso y permisos de las imágenes y sonidos. Google y Apple requieren configuración y credenciales de los proveedores; el enlace aleatorio de una prueba rápida no las sustituye. Consulta `CONFIGURACION_ACCESO.md` y `PLAN_ENTREGA.md`.
+
+El servidor comprueba que la cabecera `Origin`, cuando un navegador la envía al iniciar la conexión de juego, coincida con el host solicitado; también limita el tamaño de mensajes Socket.IO. Esto reduce algunos riesgos, pero no sustituye límites de tráfico, supervisión ni una auditoría de seguridad antes de la publicación permanente.
