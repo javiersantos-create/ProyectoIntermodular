@@ -4,7 +4,8 @@ import { Server, Socket } from 'socket.io';
 import path from 'node:path';
 import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { questions, Question } from './questions';
+import { questions as seedQuestions, Question } from './questions';
+import { QuestionStore } from './question-store';
 import { selectQuestion } from './question-selection';
 import { Warmup } from './warmup';
 import { characters } from './characters';
@@ -17,7 +18,7 @@ type BotLevel = 'easy' | 'normal' | 'hard';
 type MatchStats = { correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
 const emptyStats = (): MatchStats => ({ correct: 0, incorrect: 0, timeout: 0, bestStreak: 0, damageDealt: 0 });
 type Player = { id: string; name: string; secret: string; accountId: string | null; guestToken: string | null; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; stats: MatchStats; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
-type Config = { accountDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
+type Config = { accountDbPath?: string; questionDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
 type Room = { kind: RoomKind; code: string | null; canJoin: () => boolean; isEmpty: () => boolean; dispose: () => void; attach: (socket: Socket) => { join: Handler; resume: Handler; detach: () => void } };
@@ -47,6 +48,8 @@ function shuffleCategories(categories: string[]): string[] {
 export function createGameServer(options: Config = {}) {
   const app = express(), httpServer = createServer(app), io = new Server(httpServer);
   const accounts = new AccountStore(options.accountDbPath ?? ':memory:');
+  const questionStore = new QuestionStore(options.questionDbPath ?? ':memory:', seedQuestions);
+  const questions = questionStore.all();
   installAuth(app, accounts, options.enforceGuestTrial ?? false);
   app.use(express.static(path.resolve(process.cwd(), 'public')));
   app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
@@ -54,7 +57,7 @@ export function createGameServer(options: Config = {}) {
   const rooms = new Set<Room>();
   httpServer.once('close', () => {
     for (const room of [...rooms]) room.dispose();
-    accounts.close();
+    accounts.close(); questionStore.close();
   });
   const privateRooms = new Map<string, Room>();
   const secretRooms = new Map<string, Room>();
@@ -491,7 +494,7 @@ if (require.main === module) {
   const port = Number(rawPort);
   const dataDir = path.resolve(process.env.TRIVIA_DATA_DIR || path.join(process.cwd(), 'data'));
   mkdirSync(dataDir, { recursive: true });
-  const server = createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), enforceGuestTrial: true });
+  const server = createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), questionDbPath: path.join(dataDir, 'questions.sqlite'), enforceGuestTrial: true });
   let stopping = false;
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
     if (stopping) return;

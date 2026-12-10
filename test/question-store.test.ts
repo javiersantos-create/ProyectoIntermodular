@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { questions } from '../src/questions';
+import { QuestionStore } from '../src/question-store';
+import { io as connect } from 'socket.io-client';
+import { createGameServer } from '../src/server';
+
+test('la base inicializa las preguntas y conserva cambios al reiniciar', t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'trivia-questions-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const filename = path.join(dir, 'questions.sqlite');
+  const first = new QuestionStore(filename, questions);
+  assert.deepEqual(first.all(), questions);
+  first.close();
+  const db = new DatabaseSync(filename);
+  db.prepare('UPDATE questions SET text = ? WHERE id = ?').run('Pregunta editada de prueba', questions[0].id);
+  db.close();
+  const reopened = new QuestionStore(filename, questions);
+  const stored = reopened.all();
+  assert.equal(stored.length, questions.length);
+  assert.equal(stored[0].text, 'Pregunta editada de prueba');
+  assert.deepEqual(stored[0].options, questions[0].options);
+  reopened.close();
+});
+
+test('la partida entrega preguntas cargadas desde la base persistente', async t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'trivia-server-questions-'));
+  const filename = path.join(dir, 'questions.sqlite');
+  const store = new QuestionStore(filename, questions); store.close();
+  const db = new DatabaseSync(filename);
+  db.exec("UPDATE questions SET text = 'Desde SQLite: ' || text"); db.close();
+  const server = createGameServer({ questionDbPath: filename, botDelayMs: 2000 });
+  await new Promise<void>(resolve => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const socket = connect(`http://127.0.0.1:${address.port}`, { forceNew: true });
+  t.after(() => { socket.disconnect(); server.io.close(); rmSync(dir, { recursive: true, force: true }); });
+  await new Promise<void>((resolve, reject) => { socket.once('connect', resolve); socket.once('connect_error', reject); });
+  const join = await new Promise<{ok: boolean}>(resolve => socket.emit('join', {name:'Probador',mode:'bot',botLevel:'normal'}, resolve));
+  assert.equal(join.ok, true);
+  const question = new Promise<{text: string; correctIndex?: number}>(resolve => socket.once('quiz:question', resolve));
+  const selected = await new Promise<{ok: boolean}>(resolve => socket.emit('character:select', 'atlas', resolve));
+  assert.equal(selected.ok, true);
+  const delivered = await question;
+  assert.match(delivered.text, /^Desde SQLite: /);
+  assert.equal(delivered.correctIndex, undefined);
+});
