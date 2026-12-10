@@ -5,7 +5,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 ## Funcionando en el prototipo
 
 - Partidas de dos jugadores con salas públicas y privadas, duración máxima de tres minutos, preguntas independientes y dificultad adaptativa.
-- Rival simulado con tres niveles, invitado de una partida por navegador y cuentas locales con nombre único.
+- Rival simulado con tres niveles, invitado de una partida por navegador y cuentas locales con nombre único y acceso por correo para pruebas sin verificación de propiedad.
 - Ocho personajes y escenarios ilustrados, especialidad, rachas, dos comodines por partida y ataque especial. Una revisión visual añade recortes transparentes y movimiento de ilustraciones completas; necesita revisión en dispositivos reales.
 - Reconexión, revancha, historial privado para cuentas y estadísticas de las partidas guardadas.
 - Interfaz web en castellano, diseño horizontal inicial para móvil, ajustes de sonido y música; las animaciones permanecen activas, salvo la preferencia del sistema para reducir movimiento.
@@ -13,7 +13,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 - Una prueba integrada comprueba el recorrido de dos cuentas por sala privada, espera, reconexión, historial y revancha con daño acelerado; no sustituye las pruebas visuales ni de equilibrio.
 - La guía «Cómo jugar» está disponible en el menú y el combate; falta comprobar su presentación y manejo con teclado en navegadores y dispositivos reales.
 - La trivia individual de espera está conectada a la interfaz y no afecta al combate; falta probarla visualmente en navegadores y dispositivos reales.
-- Comando manual para crear copias SQLite fuera del proyecto, con prueba de recuperación aislada. Quedan pendientes automatización, almacenamiento externo protegido y un procedimiento revisado de restauración real.
+- Comando manual para crear copias SQLite de cuentas y preguntas fuera del proyecto, con pruebas de recuperación aislada. Quedan pendientes automatización, almacenamiento externo protegido y un procedimiento revisado de restauración real.
 
 El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestran que la interfaz, el sonido y el juego completo funcionen bien en todos los dispositivos.
 
@@ -28,7 +28,7 @@ El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestr
 ## Pendiente antes de una publicación en Internet
 
 - Despliegue público funcional y elección de infraestructura adecuada al presupuesto; HTTPS, configuración de cookies y proxy, revisión de seguridad, límites contra abuso y copias de seguridad.
-- Recuperación de contraseña, verificación y administración de cuentas. La prueba de invitado por navegador se puede reiniciar borrando cookies o usando otro navegador.
+- Inicio con Google y Apple, recuperación de contraseña, verificación del correo y administración de cuentas. La prueba de invitado por navegador se puede reiniciar borrando cookies o usando otro navegador.
 - Revisión legal y de permisos de imágenes, música y contenido. Las ilustraciones y efectos actuales son provisionales.
 
 ## Funcionalidades y decisiones para contrastar con el diseño original

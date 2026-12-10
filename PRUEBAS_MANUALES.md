@@ -33,3 +33,11 @@ Este procedimiento sirve para revisar la interfaz y una partida completa antes d
 - [ ] Comprueba sonido y música por separado, ambos activados/desactivados; cambia el volumen desde el mismo botón de ajustes en el menú y en combate, y verifica que no afecta a los efectos; escucha que la música se acelera con poca vida o tiempo y se detiene al terminar o durante una desconexión. En un móvil, comprueba qué sucede al interrumpir y reanudar el audio; anota si el sistema exige volver a activar la música. Comprueba que no hay control para desactivar animaciones y prueba la preferencia del sistema para reducir movimiento. Anota cualquier bloqueo de audio o problema visual.
 
 No publiques el servidor de pruebas en Internet. Un caso fallido o no probado debe quedar identificado en el registro antes de dar por terminada la entrega.
+
+## Acceso por correo y base de preguntas en local
+
+- [ ] En una carpeta de datos aislada, usa una dirección ficticia y contraseña de prueba para crear una cuenta desde «Continuar con correo». Verifica que el nombre aparece con @ y que el correo y el nombre no admiten duplicados, incluidas diferencias de mayúsculas.
+- [ ] Cierra sesión y prueba el acceso con correo y contraseña, una contraseña incorrecta y el acceso anterior con usuario. El correo aún no se verifica y no debe usarse con datos personales en esta prueba.
+- [ ] Comprueba que se crean `accounts.sqlite` y `questions.sqlite` en la carpeta de datos aislada; reinicia y verifica que las cuentas y preguntas permanecen. Haz una copia de ambas en una carpeta segura externa y ensaya su apertura por separado.
+- [ ] Revisa espera, oferta de IA, resultado y acceso en móvil horizontal real: pantalla legible, botones disponibles, ajustes en la esquina y paneles desplazables cuando el contenido sea largo.
+- [ ] Google y Apple están pendientes de configuración e implementación; no marcarlos como aprobados por ver solo sus botones.
