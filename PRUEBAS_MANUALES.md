@@ -52,3 +52,5 @@ No publiques el servidor de pruebas en Internet. Un caso fallido o no probado de
 - [ ] Comprueba que el escenario llena el fondo, que las preguntas se leen y que los dos comodines siguen visibles.
 
 - [ ] En dos jugadores, comprueba que quien gana ve victoria y quien pierde ve derrota; en empate, la imagen de empate. Abre y cierra Estadísticas y revisa ambos nombres, revancha, menú y ajustes.
+
+- [ ] En cada escenario, comprueba en ordenador y móvil horizontal que los pies de los personajes coinciden visualmente con el suelo y que los nombres y las respuestas siguen visibles.
