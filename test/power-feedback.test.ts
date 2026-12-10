@@ -30,6 +30,7 @@ test('los errores al usar comodines y especial permanecen visibles y permiten re
   handlers.get('match:started')!({ players: [], durationMs: 180000 });
   const state = { inventory: ['shield'], shield: false, lifesteal: false, completed: [], specialty: 'Arte', specialtyCorrect: 0, ultimateReady: true, ultimateUsed: false, fogRemainingMs: 0 };
   handlers.get('game:private')!(state);
+  assert.match(get('#powers-summary').textContent, /Especial listo/);
   get('#powerups').children[0].click();
   callbacks.get('powerup:use')!(null, { ok: false, error: 'Comodín no disponible.' });
   assert.equal(get('#power-status').textContent, 'Comodín no disponible.');

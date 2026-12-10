@@ -167,7 +167,7 @@ progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
   body:not(.in-combat) .menu-brand img { width: 130px; max-height: 115px; }
   body:not(.in-combat) .menu-brand p { margin: .2rem 0 .5rem; }
   body.in-combat main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; align-items: start; }
-  body.in-combat main > :not(#combat):not(#quiz) { display: none; }
+  body.in-combat main > :not(#combat):not(#quiz):not(#combat-tools) { display: none; }
   body.in-combat #combat, body.in-combat #quiz { margin: 0; min-width: 0; }
   body.in-combat #combat { max-height: calc(100dvh - 1.6rem); overflow-y: auto; }
   body.in-combat #combat h2, body.in-combat #quiz h2 { margin: .25rem 0; }
@@ -298,4 +298,51 @@ body.character-screen .room-details-content { position: absolute; right: 0; bott
   body.account-screen #account-form .form-row { grid-column: 1 / -1; }
   body.account-screen #account-message { margin: .3rem 0; }
   body.account-screen #account-current { max-height: 65dvh; overflow-y: auto; }
+}
+
+/* Batalla horizontal: vidas arriba, arena en el centro y preguntas abajo. */
+#combat-tools { display: none; }
+body.in-combat #combat-tools { display: block; }
+#powers-summary { cursor: pointer; min-height: 44px; box-sizing: border-box; display: grid; place-items: center; padding: .4rem .8rem; border: 1px solid #e4be75; border-radius: .65rem; background: #1b2d49ee; color: #fff0a5; font-weight: 700; }
+#powers-summary:focus-visible { outline: 3px solid #f6d66d; outline-offset: 3px; }
+.combat-tools-panel { padding: .75rem; border: 1px solid #6983a0; border-radius: .75rem; background: #16243bf8; box-shadow: 0 8px 30px #000b; }
+@media (orientation: landscape) {
+  body.in-combat { display: block; min-height: 100dvh; }
+  body.in-combat main { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: 'combat' 'quiz'; align-items: stretch; gap: var(--ui-gap); width: 100%; height: 100dvh; margin: 0; padding: .5rem max(.5rem, env(safe-area-inset-right)) .5rem .5rem; border: 0; border-radius: 0; background: #0b1427dd; }
+  body.in-combat main > :not(#combat):not(#quiz):not(#combat-tools) { display: none; }
+  body.in-combat #combat { position: relative; grid-area: combat; display: flex; flex-direction: column; gap: .25rem; box-sizing: border-box; min-width: 0; min-height: 0; height: 100%; max-height: none; margin: 0; overflow: hidden; }
+  body.in-combat #combat > h2 { position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); margin: 0; font-size: 0; }
+  body.in-combat #match-timer { font-size: clamp(.85rem, 3vh, 1.3rem); color: #fff0a5; }
+  body.in-combat #health-bars { order: -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(50px, 12vw, 150px); padding-right: 50px; }
+  body.in-combat .health-row:last-child { text-align: right; }
+  body.in-combat .health-row:last-child progress { direction: rtl; }
+  body.in-combat .health-row label { margin: 0; font-size: clamp(.65rem, 1.8vh, .9rem); line-height: 1.1; }
+  body.in-combat .health-row progress { display: block; height: .55rem; }
+  body.in-combat #arena { flex: 1 1 auto; min-height: 45px; }
+  body.in-combat .fighters { box-sizing: border-box; height: 100%; min-height: 45px; }
+  body.in-combat .fighter img { width: clamp(65px, 14vw, 200px); height: clamp(45px, 24vh, 220px); }
+  body.in-combat .fighter span { font-size: clamp(.6rem, 1.6vh, .82rem); line-height: 1.05; }
+  body.in-combat #combat-event { position: absolute; z-index: 2; left: .3rem; top: 2.8rem; bottom: auto; margin: 0; padding: .15rem .3rem; background: #0a1021cf; border-radius: .3rem; font-size: .72rem; line-height: 1.1; }
+  body.in-combat #combat-event:empty { display: none; }
+  body.in-combat #combat-connection { position: absolute; z-index: 5; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; }
+  body.in-combat #quiz { grid-area: quiz; position: static; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'category timer' 'question question' 'progress progress' 'answers answers' 'result result'; gap: .15rem var(--ui-gap); min-width: 0; max-height: 55dvh; margin: 0; padding: .45rem; overflow-y: auto; border: 1px solid #6983a0; border-radius: .7rem; background: #16243bf2; }
+  body.in-combat #quiz[hidden] { display: none; }
+  body.in-combat #category { grid-area: category; }
+  body.in-combat #timer { grid-area: timer; }
+  body.in-combat #question-title { grid-area: question; display: block; font-size: clamp(.85rem, 2.3vh, 1.15rem); line-height: 1.1; }
+  body.in-combat #question-progress { grid-area: progress; }
+  body.in-combat #answers { grid-area: answers; }
+  body.in-combat #result { grid-area: result; min-height: 0; }
+  body.in-combat #category, body.in-combat #question-title, body.in-combat #timer, body.in-combat #result { margin: 0; padding: 0; }
+  body.in-combat #quiz .keyboard-hint { display: none; }
+  body.in-combat .answers { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ui-gap); }
+  body.in-combat .answers button { min-height: 44px; padding: .35rem; overflow-wrap: anywhere; font-size: clamp(.72rem, 2vh, 1rem); }
+  body.in-combat #combat-tools { position: relative; z-index: 4; grid-area: combat; align-self: end; justify-self: center; margin-bottom: .3rem; }
+  body.in-combat .combat-tools-panel { position: absolute; left: 50%; bottom: calc(100% + var(--ui-gap)); transform: translateX(-50%); box-sizing: border-box; width: min(320px, 85vw); max-height: 55dvh; overflow-y: auto; }
+  body.in-combat #combat-tools section { margin: 0 0 .4rem; }
+  body.in-combat #combat-tools h2 { margin: 0 0 .2rem; font-size: .85rem; }
+  body.in-combat #combat-tools .note { display: none; }
+  body.in-combat #combat-tools button { min-height: 44px; padding: .35rem .6rem; }
+  body.in-combat #combat-tools p { margin: .2rem 0; font-size: .75rem; line-height: 1.15; }
+  body.in-combat #power-status:empty { display: none; }
 }

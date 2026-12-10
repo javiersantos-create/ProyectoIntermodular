@@ -18,7 +18,7 @@ Para jugar con un amigo, elige «Crear sala privada», comparte el código de se
 
 El modo contra otra persona funciona entre dispositivos que puedan acceder al servidor; todavía no hay despliegue público. Para probar dos ordenadores, ambos deben poder conectarse a la dirección del servidor en la misma red.
 
-En móviles táctiles pequeños el juego pide orientación horizontal. Durante el combate, la arena y las preguntas se muestran en dos columnas cuando la pantalla es lo bastante baja; en vertical aparece un aviso para girar el dispositivo. Girar el móvil no pausa el reloj de la partida ni el de la pregunta. La disposición requiere pruebas en dispositivos reales y navegadores distintos.
+En móviles táctiles pequeños el juego pide orientación horizontal. Durante el combate horizontal, las vidas y el cronómetro aparecen arriba, la arena en el centro y las preguntas y respuestas debajo; en vertical aparece un aviso para girar el dispositivo. Girar el móvil no pausa el reloj de la partida ni el de la pregunta. La disposición requiere pruebas en dispositivos reales y navegadores distintos.
 
 Cuando entran dos personas, cada una recibe preguntas independientes de un banco provisional de 128 preguntas, inicializado en `questions.sqlite` dentro de la carpeta de datos: ocho categorías, cinco niveles y al menos tres preguntas por categoría y nivel. Tienen diez segundos para responder; al agotarse el contador local se desactivan los botones mientras llega el resultado. El servidor decide si la respuesta llegó a tiempo, verifica el resultado y envía otra pregunta. Cada jugador empieza en el nivel uno; acertar sube un nivel y fallar o agotar el tiempo lo baja, entre uno y cinco. El orden de categorías se mezcla por separado en cada partida y se mezclan las respuestas. Cada jugador agota las preguntas disponibles de cada categoría y nivel antes de repetirlas. En el tramo final del especial se prioriza la especialidad del personaje. La dificultad y las preguntas ya vistas se conservan al reconectar y se reinician al aceptar una revancha. El contenido y el equilibrio de dificultad requieren revisión y pruebas continuas.
 
@@ -89,3 +89,5 @@ Al arrancar, el servidor crea `questions.sqlite` en la carpeta de datos y añade
 La pantalla de espera, el acceso local y el resultado se adaptan a una distribución horizontal de dos columnas. En contenidos extensos puede ser necesario desplazar un panel; se mantiene visible el ajuste global. Hay que comprobarlos en dispositivos reales.
 
 Google y Apple siguen pendientes de implementación y configuración real. Consulta [CONFIGURACION_ACCESO.md](CONFIGURACION_ACCESO.md).
+
+En combate, el botón «Poderes» despliega los comodines y el ataque especial; avisa cuando el especial está listo. El mismo diseño se utiliza contra IA y contra otra persona. En pantallas pequeñas o con textos largos, el panel de preguntas o el de poderes puede desplazarse.

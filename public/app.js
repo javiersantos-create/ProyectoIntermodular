@@ -69,6 +69,8 @@ const fighters = document.querySelector('#fighters');
 const combatEvent = document.querySelector('#combat-event');
 const combatConnection = document.querySelector('#combat-connection');
 const powerups = document.querySelector('#powerups');
+const powersSummary = document.querySelector('#powers-summary');
+const combatTools = document.querySelector('#combat-tools');
 const powerStatus = document.querySelector('#power-status');
 const ultimateProgress = document.querySelector('#ultimate-progress');
 const ultimateButton = document.querySelector('#ultimate-button');
@@ -223,7 +225,7 @@ function resetSession(text) {
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; roomInviteInput.value = ''; copyRoomMessage.textContent = '';
   characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit', 'home-ultimate', 'home-finale', 'impact-shake');
-  combatImpact.hidden = true; combatImpact.textContent = '';
+  combatImpact.hidden = true; combatImpact.textContent = ''; combatTools.open = false;
   activeStageUrl = null; arenaFlair.hidden = true; arenaFlair.textContent = '';
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; accountPanel.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
@@ -245,7 +247,7 @@ copyRoomLink.addEventListener('click', async () => {
 });
 function renderPowers() {
   powerups.replaceChildren();
-  if (!privateState) { ultimateButton.disabled = true; return; }
+  if (!privateState) { ultimateButton.disabled = true; powersSummary.textContent = 'Poderes'; return; }
   if (!privateState.inventory.length) powerups.textContent = 'No quedan comodines.';
   privateState.inventory.forEach((kind) => {
     const choice = document.createElement('button'); choice.type = 'button';
@@ -263,8 +265,10 @@ function renderPowers() {
   if (privateState.lifesteal) active.push('Robo de vida preparado');
   powerStatus.textContent = active.join(' · ');
   const categories = privateState.completed.length;
-  ultimateProgress.textContent = privateState.ultimateUsed ? 'Especial utilizado.' : `Categorías: ${categories}/7 · ${privateState.specialty}: ${privateState.specialtyCorrect}/2${categories < 7 ? ' (se cuentan después de las siete categorías)' : ''}`;
+  ultimateProgress.textContent = privateState.ultimateUsed ? 'Especial utilizado.' : `Categorías: ${categories}/7 · Especialidad: ${privateState.specialtyCorrect}/2`;
+  ultimateProgress.title = categories < 7 ? 'Los aciertos de especialidad cuentan después de completar las siete categorías.' : `Especialidad: ${privateState.specialty}.`;
   ultimateButton.disabled = !gameActive || !privateState.ultimateReady;
+  powersSummary.textContent = privateState.ultimateReady && !privateState.ultimateUsed ? 'Poderes · ¡Especial listo!' : 'Poderes';
 }
 socket.on('game:private', (state) => {
   privateState = state; renderPowers();
@@ -289,9 +293,8 @@ function showHealth(players) {
     const critical = player.health <= 25;
     const row = document.createElement('div'); row.className = critical ? 'health-row critical' : 'health-row';
     const label = document.createElement('label');
-    const character = characters.find((item) => item.id === player.characterId);
     const heart = document.createElement('span'); heart.className = 'health-heart'; heart.setAttribute('aria-hidden', 'true'); heart.textContent = '♥';
-    const description = document.createElement('span'); description.textContent = ` Vida de ${player.name}${player.id === myId ? ' (YO)' : ''} · ${character?.name ?? 'Sin elegir'}: ${player.health} / 100 · Racha: ${player.streak}${critical ? ' · ¡Vida crítica!' : ''}`;
+    const description = document.createElement('span'); description.textContent = ` Vida de ${player.name}${player.id === myId ? ' (YO)' : ''}: ${player.health} / 100 · Racha: ${player.streak}${critical ? ' · ¡Vida crítica!' : ''}`;
     label.append(heart, description);
     const bar = document.createElement('progress'); bar.max = 100; bar.value = player.health;
     bar.setAttribute('aria-label', `Vida de ${player.name}${critical ? ': vida crítica' : ''}`);
@@ -299,7 +302,7 @@ function showHealth(players) {
   });
 }
 function showArena(match) {
-  clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer);
+  clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); combatTools.open = false;
   combatImpact.hidden = true; combatImpact.textContent = '';
   arena.classList.remove('ultimate-hit', 'home-ultimate', 'home-finale', 'impact-shake');
   arenaFlair.hidden = true; arenaFlair.textContent = '';
@@ -430,7 +433,7 @@ socket.on('match:finished', (match) => {
   gameGuide.close();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.remove('in-combat');
-  document.body.classList.add('result-screen');
+  document.body.classList.add('result-screen'); combatTools.open = false;
   gameActive = false; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);
