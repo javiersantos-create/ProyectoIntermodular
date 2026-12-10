@@ -171,14 +171,17 @@
       <p id="power-status" role="status" aria-live="polite"></p>
     </div>
     <p id="match-result" class="match-result" role="status" aria-live="polite"></p>
+    <div id="result-players" class="result-players" aria-label="Jugadores del combate"></div>
     <section id="match-summary" hidden aria-labelledby="summary-title">
       <h2 id="summary-title">Resumen del combate</h2>
       <div id="summary-players" class="summary-players"></div>
+      <button id="summary-close" type="button">Cerrar estadísticas</button>
     </section>
     <section id="rematch" hidden aria-label="Revancha">
       <p id="rematch-message" role="status" aria-live="polite"></p>
       <p id="rematch-timer"></p>
       <button id="rematch-accept" type="button">Aceptar revancha</button>
+      <button id="show-stats" type="button" aria-controls="match-summary" aria-expanded="false">Estadísticas</button>
       <button id="rematch-decline" type="button">Volver al menú</button>
     </section>
     <section id="quiz" hidden aria-labelledby="question-title">

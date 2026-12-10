@@ -93,3 +93,5 @@ Google y Apple siguen pendientes de implementación y configuración real. Consu
 En combate, los comodines y el ataque especial están visibles; el botón avisa cuando el especial está listo. El mismo diseño se utiliza contra IA y contra otra persona. En pantallas pequeñas o con textos largos, el panel de preguntas o el de poderes puede desplazarse.
 
 En horizontal, el escenario ocupa el fondo de la batalla y los luchadores se sitúan cerca de las preguntas. Al terminar, el resultado y las estadísticas se agrupan en el centro; en pantallas pequeñas el resumen puede desplazarse.
+
+Al terminar una partida, cada jugador ve su pantalla de victoria o derrota con los nombres de ambos; si hay empate se muestra la imagen de empate. El botón Estadísticas abre y cierra el resumen de los dos jugadores.

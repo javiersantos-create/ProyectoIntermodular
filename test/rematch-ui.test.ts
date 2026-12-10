@@ -11,6 +11,7 @@ class Element {
   addEventListener(event: string, handler: (...args: any[]) => void) { this.listeners.set(event, handler); }
   click() { if (!this.disabled) this.listeners.get('click')?.(); }
   dispatch(event: string, value: unknown) { this.listeners.get(event)?.(value); }
+  focus() {}
   setAttribute() {} replaceChildren() { this.children = []; }
   append(...children: Element[]) { this.children.push(...children); } appendChild(child: Element) { this.children.push(child); }
   querySelector() { return new Element(); }
@@ -35,6 +36,9 @@ test('la revancha permite reintentar sin aceptar respuestas tardías o duplicada
   const start = () => handlers.get('match:started')!({ players: [], durationMs: 180000 });
   const finish = () => handlers.get('match:finished')!({ players: [], stats: [], reason: 'time', winnerId: null, rematchAllowed: true, rematchMs: 15000 });
   start(); finish();
+  assert.equal(get('#match-summary').hidden, true, 'las estadísticas empiezan cerradas');
+  get('#show-stats').click(); assert.equal(get('#match-summary').hidden, false);
+  get('#summary-close').click(); assert.equal(get('#match-summary').hidden, true);
   get('#rematch-accept').click(); assert.equal(get('#rematch-accept').disabled, true);
   callbacks[0](new Error('timeout'));
   assert.equal(get('#rematch-accept').disabled, false); assert.match(get('#rematch-message').textContent, /Inténtalo de nuevo/);

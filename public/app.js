@@ -54,6 +54,11 @@ const healthBars = document.querySelector('#health-bars');
 const matchTimer = document.querySelector('#match-timer');
 const matchResult = document.querySelector('#match-result');
 const matchSummary = document.querySelector('#match-summary');
+const resultPlayers = document.querySelector('#result-players');
+const showStats = document.querySelector('#show-stats');
+const closeStats = document.querySelector('#summary-close');
+showStats.addEventListener('click', () => { matchSummary.hidden = false; showStats.setAttribute('aria-expanded', 'true'); closeStats.focus(); });
+closeStats.addEventListener('click', () => { matchSummary.hidden = true; showStats.setAttribute('aria-expanded', 'false'); showStats.focus(); });
 const summaryPlayers = document.querySelector('#summary-players');
 const rematch = document.querySelector('#rematch');
 const rematchMessage = document.querySelector('#rematch-message');
@@ -217,7 +222,7 @@ function resetSession(text) {
   battleMusic.setActive(false);
   gameGuide.close();
   warmupUI.hide();
-  document.body.classList.remove('in-combat', 'result-screen');
+  document.body.classList.remove('in-combat', 'result-screen', 'result-victory', 'result-defeat', 'result-draw');
   clearInterval(interval); clearInterval(matchInterval); clearInterval(rematchInterval); rematchTimer.textContent = '';
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; roomInviteInput.value = ''; copyRoomMessage.textContent = '';
@@ -348,7 +353,7 @@ socket.on('match:started', (match) => {
   warmupUI.hide();
   clearInterval(rematchInterval); rematchTimer.textContent = '';
   combatConnection.hidden = true; combatConnection.textContent = '';
-  document.body.classList.remove('result-screen');
+  document.body.classList.remove('result-screen', 'result-victory', 'result-defeat', 'result-draw');
   document.body.classList.add('in-combat');
   botOffer.hidden = true; lobbyControls.hidden = true;
   battleMusic.setRemaining(match.durationMs); battleMusic.setActive(true);
@@ -437,6 +442,11 @@ socket.on('match:finished', (match) => {
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);
   const winner = match.players.find((player) => player.id === match.winnerId);
+  document.body.classList.remove('result-victory', 'result-defeat', 'result-draw');
+  document.body.classList.add(!winner ? 'result-draw' : winner.id === myId ? 'result-victory' : 'result-defeat');
+  resultPlayers.replaceChildren();
+  const orderedPlayers = [...match.players].sort((a, b) => Number(b.id === myId) - Number(a.id === myId));
+  orderedPlayers.forEach((player) => { const badge = document.createElement('span'); badge.className = 'result-player'; badge.textContent = `${player.name}${player.id === myId ? ' (YO)' : ''}`; resultPlayers.appendChild(badge); });
   const reason = match.reason === 'ko' ? '¡K.O.! ' : match.reason === 'abandon' ? 'Abandono. ' : 'Tiempo agotado. ';
   matchResult.textContent = winner ? `${reason}Ganador: ${winner.name}${winner.id === myId ? ' (YO)' : ''}.` : `${reason}¡Empate!`;
   if (winner && isHomeStage(match.players, winner.id, characters, activeStageUrl)) { arena.classList.add('home-finale'); matchResult.textContent += ' ¡Victoria en su escenario!'; }
@@ -454,7 +464,7 @@ socket.on('match:finished', (match) => {
     details.textContent = `Aciertos: ${stats.correct} · Fallos: ${stats.incorrect} · Tiempo agotado: ${stats.timeout} · Precisión: ${accuracy} · Mejor racha: ${stats.bestStreak} · Daño causado: ${stats.damageDealt}`;
     card.append(name, details); summaryPlayers.appendChild(card);
   }
-  matchSummary.hidden = false;
+  matchSummary.hidden = true; showStats.setAttribute('aria-expanded', 'false');
   rematch.hidden = false; acceptRematch.disabled = false;
   if (match.rematchAllowed === false) {
     if (!account) { guestTrialAvailable = false; showGuestTrial(); }
