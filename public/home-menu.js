@@ -6,6 +6,8 @@
   const signIn = document.querySelector('#sign-in-dialog');
   const providerMessage = document.querySelector('#provider-message');
   const joinForm = document.querySelector('#join-form');
+  const characterSelect = document.querySelector('#character-select');
+  const syncCharacters = () => document.body.classList.toggle('character-screen', !characterSelect.hidden && !app.hidden);
   let setupMode = false;
   const syncSetup = () => document.body.classList.toggle('setup-screen', setupMode && !joinForm.hidden);
   const showApp = (login) => {
@@ -44,6 +46,7 @@
   document.querySelector('#existing-account').addEventListener('click', () => { signIn.close(); showApp(true); });
   document.querySelector('#home-return').addEventListener('click', () => showHome(true));
   new MutationObserver(syncSetup).observe(joinForm, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(syncCharacters).observe(characterSelect, { attributes: true, attributeFilter: ['hidden'] });
   // Una sesión en recuperación debe seguir visible sin interrumpir el combate.
   if (!sessionStorage.getItem('trivia-fighter-session')) showHome();
 })();

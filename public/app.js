@@ -575,7 +575,7 @@ form.addEventListener('submit', (event) => {
     if (!result?.ok) { message.textContent = result?.error || 'No se pudo entrar en la sala.'; return; }
     myId = result.id; resumeSecret = result.secret; sessionStorage.setItem(secretKey, resumeSecret); showRoomCode(result.roomCode); form.hidden = true; accountPanel.hidden = true; lobbyControls.hidden = false;
     characterList.querySelectorAll('button').forEach((button) => { button.disabled = false; });
-    characterSelect.hidden = false; message.textContent = 'Elige tu personaje.';
+    characterSelect.hidden = false; message.textContent = '';
   });
 });
 function updateModeFields() { botLevelField.hidden = mode.value !== 'bot'; privateCodeField.hidden = mode.value !== 'private-join'; privateCodeInput.required = mode.value === 'private-join'; }

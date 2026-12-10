@@ -36,11 +36,6 @@
     <p id="provider-message" class="provider-message" role="status" aria-live="polite">Google, Apple y correo estarán disponibles próximamente.</p>
     <button id="existing-account" class="existing-account" type="button">Entrar con mi usuario actual</button>
   </dialog>
-  <main id="game-app">
-    <header class="menu-brand">
-      <h1><img src="/assets/logo/logo-transparente.png" alt="Trivia Fighter"></h1>
-      <p>¡Demuestra lo que sabes y prepárate para combatir!</p>
-    </header>
     <details class="setup-settings">
       <summary aria-label="Ajustes" title="Ajustes">⚙</summary>
       <div class="settings-panel">
@@ -50,6 +45,11 @@
         <label class="music-volume-label">Volumen música <input class="music-volume" type="range" min="0" max="100" step="5" value="50"></label><span class="music-status" role="status" aria-live="polite"></span><p class="sound-status" role="status" aria-live="polite"></p>
       </div>
     </details>
+  <main id="game-app">
+    <header class="menu-brand">
+      <h1><img src="/assets/logo/logo-transparente.png" alt="Trivia Fighter"></h1>
+      <p>¡Demuestra lo que sabes y prepárate para combatir!</p>
+    </header>
     <details class="account-settings">
       <summary>Iniciar sesión o crear cuenta</summary>
     <section id="account-panel" aria-labelledby="account-title">
@@ -98,14 +98,18 @@
     </form>
     <p id="message" role="status" aria-live="polite">Conectando con el servidor…</p>
     <section id="room-info" hidden aria-labelledby="room-title">
-      <h2 id="room-title">Sala privada</h2>
-      <p>Comparte este código con tu rival: <strong id="room-code"></strong></p>
-      <button id="copy-room-code" type="button">Copiar código</button>
-      <label for="room-invite-link">Enlace de invitación</label>
-      <input id="room-invite-link" type="text" readonly>
-      <p class="note">Para otro dispositivo, la dirección debe ser accesible desde su red; localhost solo funciona en este equipo.</p>
-      <button id="copy-room-link" type="button">Copiar enlace de invitación</button>
-      <p id="copy-room-message" role="status" aria-live="polite"></p>
+      <details class="room-details">
+        <summary id="room-title">Sala privada · <strong id="room-code"></strong></summary>
+        <div class="room-details-content">
+          <p>Comparte el código con tu rival.</p>
+          <button id="copy-room-code" type="button">Copiar código</button>
+          <label for="room-invite-link">Enlace de invitación</label>
+          <input id="room-invite-link" type="text" readonly>
+          <p class="note">Para otro dispositivo, la dirección debe ser accesible desde su red; localhost solo funciona en este equipo.</p>
+          <button id="copy-room-link" type="button">Copiar enlace de invitación</button>
+          <p id="copy-room-message" role="status" aria-live="polite"></p>
+        </div>
+      </details>
     </section>
     <section id="character-select" hidden aria-labelledby="character-title">
       <h2 id="character-title">Elige tu personaje</h2>
@@ -130,16 +134,9 @@
       <button id="accept-bot" type="button">Jugar contra IA</button>
     </section>
     <div id="lobby-controls" hidden><button id="leave-lobby" type="button">Cancelar búsqueda y volver</button></div>
-    <section aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
+    <section id="players-panel" aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
     <section id="combat" hidden aria-labelledby="combat-title">
       <h2 id="combat-title">Combate <span id="match-timer"></span></h2>
-      <details class="combat-settings">
-        <summary>Ajustes y ayuda</summary>
-      <button class="guide-open" type="button" aria-haspopup="dialog">Cómo jugar · el reloj sigue</button>
-      <div class="audio-setting"><span>Sonido</span><button class="sound-toggle audio-icon" type="button" aria-pressed="false" aria-label="Activar sonido" title="Activar sonido">🔇</button></div>
-      <div class="audio-setting"><span>Música</span><button class="music-toggle audio-icon" type="button" aria-pressed="false" aria-label="Activar música" title="Activar música">🎵</button></div>
-    <label class="music-volume-label">Volumen música <input class="music-volume" type="range" min="0" max="100" step="5" value="50"></label><span class="music-status" role="status" aria-live="polite"></span><p class="sound-status" role="status" aria-live="polite"></p>
-      </details>
       <p id="combat-connection" role="status" aria-live="polite" hidden></p>
       <div id="arena" class="arena"><div id="fighters" class="fighters"></div><div id="combat-impact" class="combat-impact" aria-hidden="true" hidden></div><p id="arena-flair" class="arena-flair" role="status" aria-live="polite" hidden></p></div>
       <div id="health-bars"></div>
