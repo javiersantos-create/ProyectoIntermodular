@@ -33,8 +33,19 @@
       <button class="sign-in-option sign-in-apple" data-provider="Apple" type="button"><svg class="provider-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.1 12.5c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.2-2.7.8-3.4.8-.7 0-1.8-.8-3-.8C7.8 7.4 6.3 8.4 5.5 9.8c-1.6 2.8-.4 6.9 1.1 9.2.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.3 0 1.7.7 2.9.7 1.2 0 2-.9 2.7-2 .8-1.2 1.1-2.3 1.2-2.3-.1 0-2-.8-2-4.4ZM14.9 6c.6-.7 1-1.8.9-2.8-.9 0-2 .6-2.7 1.3-.6.7-1.1 1.7-1 2.7 1.1.1 2.1-.5 2.8-1.2Z"/></svg><span>Continuar con Apple</span></button>
       <button class="sign-in-option sign-in-email" data-provider="Correo electrónico" type="button"><svg class="provider-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>Continuar con correo</span></button>
     </div>
-    <p id="provider-message" class="provider-message" role="status" aria-live="polite">Google, Apple y correo estarán disponibles próximamente.</p>
+    <p id="provider-message" class="provider-message" role="status" aria-live="polite">Acceso por correo disponible para pruebas locales. Google y Apple requieren configuración.</p>
     <button id="existing-account" class="existing-account" type="button">Entrar con mi usuario actual</button>
+  </dialog>
+  <dialog id="email-dialog" aria-labelledby="email-dialog-title" aria-describedby="email-dialog-note">
+    <div class="sign-in-heading"><h2 id="email-dialog-title">Acceso con correo</h2><button id="email-close" class="sign-in-close" type="button" aria-label="Cerrar">×</button></div>
+    <p id="email-dialog-note">Prueba local: usa datos ficticios. El correo aún no se verifica.</p>
+    <form id="email-auth-form" class="email-auth-form">
+      <label>Correo electrónico<input id="email-address" type="email" autocomplete="email" maxlength="254" placeholder="ejemplo@ejemplo.com" required></label>
+      <label>Contraseña<input id="email-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+      <label>Usuario <small>(solo al crear cuenta)</small><input id="email-username" autocomplete="username" minlength="3" maxlength="20" placeholder="Tu nombre único"></label>
+      <div class="email-actions"><button type="submit" value="login">Iniciar sesión</button><button type="submit" value="register">Crear cuenta</button></div>
+      <p id="email-status" role="status" aria-live="polite"></p>
+    </form>
   </dialog>
     <details class="setup-settings">
       <summary aria-label="Ajustes" title="Ajustes">⚙</summary>
@@ -52,9 +63,10 @@
     </header>
     <details class="account-settings">
       <summary>Iniciar sesión o crear cuenta</summary>
+      <button id="account-return" class="account-return" type="button">← Volver al menú</button>
     <section id="account-panel" aria-labelledby="account-title">
       <h2 id="account-title">Tu cuenta</h2>
-      <p class="note">Acceso actual con nombre de usuario y contraseña. Google, Apple y correo electrónico están pendientes de integración.</p>
+      <p class="note">También puedes acceder con tu nombre de usuario y contraseña. El acceso por correo está disponible solo para pruebas locales; Google y Apple requieren configuración.</p>
       <p class="note">Puedes iniciar una partida de prueba como invitado. Para jugar después, crea una cuenta o inicia sesión. Los usuarios registrados se muestran con @.</p>
       <form id="account-form">
         <label for="account-username">Nombre de usuario</label>
@@ -127,9 +139,9 @@
       <button id="warmup-next" type="button">Empezar trivia</button>
     </section>
     <section id="bot-offer" hidden aria-labelledby="bot-offer-title">
-      <h2 id="bot-offer-title">¿Quieres jugar mientras esperas?</h2>
+      <h2 id="bot-offer-title">¿Jugar contra la IA?</h2>
       <p>De momento no se ha conectado otro jugador. Puedes continuar contra la IA.</p>
-      <label for="offer-level">Nivel del rival IA</label>
+      <label for="offer-level">Dificultad</label>
       <select id="offer-level"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select>
       <button id="accept-bot" type="button">Jugar contra IA</button>
     </section>

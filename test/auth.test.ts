@@ -49,3 +49,20 @@ test('la API limita intentos y exige JSON para acciones de sesión', async (t) =
   for (let i = 0; i < 20; i++) assert.equal((await attempt()).status, 401);
   assert.equal((await attempt()).status, 429);
 });
+
+test('acceso por correo crea una sesión y rechaza duplicados y contraseñas incorrectas', async (t) => {
+  const server = createGameServer();
+  await new Promise<void>(resolve => server.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = server.httpServer.address(); assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`;
+  t.after(() => server.io.close());
+  const post = (route: string, data: object) => fetch(`${url}/api/auth/email/${route}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+  const registered = await post('register', { username: 'testcorreo', email: 'Prueba@Example.com', password: 'contraseña segura 123' });
+  assert.equal(registered.status, 201);
+  const cookie = registered.headers.get('set-cookie')!;
+  const me = await (await fetch(`${url}/api/auth/me`, { headers: { cookie } })).json() as {user: {username: string}};
+  assert.equal(me.user.username, 'testcorreo');
+  assert.equal((await post('register', { username: 'otro', email: 'prueba@example.com', password: 'contraseña segura 123' })).status, 400);
+  assert.equal((await post('login', { email: 'prueba@example.com', password: 'contraseña incorrecta' })).status, 401);
+  assert.equal((await post('login', { email: 'PRUEBA@example.com', password: 'contraseña segura 123' })).status, 200);
+});

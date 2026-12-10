@@ -71,6 +71,27 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
       res.json({ ok: true, user });
     } catch { res.status(500).json({ error: 'No se pudo iniciar sesión.' }); }
   });
+  // El correo se usa solo para pruebas locales; aún no se verifica su propiedad.
+  app.post('/api/auth/email/register', async (req, res) => {
+    if (limit(req, res)) return;
+    try {
+      const result = await accounts.registerWithEmail(req.body?.username, req.body?.email, req.body?.password);
+      if (!result.ok) return res.status(400).json(result);
+      accounts.revoke(readSessionCookie(req.headers.cookie));
+      setCookie(req, res, accounts.createSession(result.user), 7 * 24 * 60 * 60 * 1000);
+      res.status(201).json({ ok: true, user: result.user });
+    } catch { res.status(500).json({ error: 'No se pudo completar el registro.' }); }
+  });
+  app.post('/api/auth/email/login', async (req, res) => {
+    if (limit(req, res)) return;
+    try {
+      const user = await accounts.loginWithEmail(req.body?.email, req.body?.password);
+      if (!user) return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+      accounts.revoke(readSessionCookie(req.headers.cookie));
+      setCookie(req, res, accounts.createSession(user), 7 * 24 * 60 * 60 * 1000);
+      res.json({ ok: true, user });
+    } catch { res.status(500).json({ error: 'No se pudo iniciar sesión.' }); }
+  });
   app.post('/api/auth/logout', (req, res) => {
     accounts.revoke(readSessionCookie(req.headers.cookie));
     setCookie(req, res, '', 0); res.json({ ok: true });

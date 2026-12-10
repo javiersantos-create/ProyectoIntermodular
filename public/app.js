@@ -217,7 +217,7 @@ function resetSession(text) {
   battleMusic.setActive(false);
   gameGuide.close();
   warmupUI.hide();
-  document.body.classList.remove('in-combat');
+  document.body.classList.remove('in-combat', 'result-screen');
   clearInterval(interval); clearInterval(matchInterval); clearInterval(rematchInterval); rematchTimer.textContent = '';
   resumeSecret = null; sessionStorage.removeItem(secretKey); myId = null;
   quiz.hidden = true; combat.hidden = true; rematch.hidden = true; botOffer.hidden = true; lobbyControls.hidden = true; roomInfo.hidden = true; roomCodeText.textContent = ''; roomInviteInput.value = ''; copyRoomMessage.textContent = '';
@@ -346,6 +346,7 @@ socket.on('match:started', (match) => {
   warmupUI.hide();
   clearInterval(rematchInterval); rematchTimer.textContent = '';
   combatConnection.hidden = true; combatConnection.textContent = '';
+  document.body.classList.remove('result-screen');
   document.body.classList.add('in-combat');
   botOffer.hidden = true; lobbyControls.hidden = true;
   battleMusic.setRemaining(match.durationMs); battleMusic.setActive(true);
@@ -429,6 +430,7 @@ socket.on('match:finished', (match) => {
   gameGuide.close();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.remove('in-combat');
+  document.body.classList.add('result-screen');
   gameActive = false; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);

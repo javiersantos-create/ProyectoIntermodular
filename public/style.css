@@ -30,6 +30,18 @@ body.home-visible { display: block; overflow: hidden; background: #070b16; }
 #sign-in-dialog .existing-account { display: block; min-height: 44px; margin: 0 auto; padding: .4rem .8rem; color: #165c85; background: transparent; text-decoration: underline; font-size: .86rem; }
 @media (max-height: 400px) { #sign-in-dialog { padding: .65rem 1rem; } .sign-in-heading h2 { font-size: 1.1rem; } #sign-in-description { margin: 0 0 .35rem; } .sign-in-options { gap: var(--ui-gap); } #sign-in-dialog .sign-in-option { min-height: 44px; } #sign-in-dialog .provider-message { margin: .3rem 0 0; } }
 
+#email-dialog { box-sizing: border-box; width: min(94vw, 520px); max-height: 94dvh; overflow-y: auto; padding: 1.1rem; border: 0; border-radius: 20px; background: #fff; color: #17212f; color-scheme: light; box-shadow: 0 18px 70px #000b; }
+#email-dialog::backdrop { background: #060c1bc9; }
+#email-dialog .sign-in-close { min-width: 44px; min-height: 44px; padding: 0; background: #f0f1f3; color: #273342; font-size: 1.6rem; border-radius: 50%; }
+#email-dialog-note { color: #526170; margin: .2rem 0 .6rem; font-size: .8rem; }
+.email-auth-form { display: grid; gap: var(--ui-gap); }
+.email-auth-form label { display: grid; gap: .25rem; margin: 0; color: #263648; font-size: .85rem; }
+.email-auth-form input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: .5rem; border: 1px solid #aeb8c3; background: #fff; color: #17212f; }
+.email-actions { display: flex; gap: var(--ui-gap); flex-wrap: wrap; }
+.email-actions button { min-height: 44px; flex: 1; background: #165c85; color: #fff; }
+#email-status { min-height: 1em; margin: 0; color: #82312a; font-size: .8rem; }
+@media (orientation: landscape) and (max-height: 440px) { #email-dialog { padding: .6rem 1rem; } .email-auth-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .email-auth-form .email-actions { align-self: end; } #email-status { grid-column: 1 / -1; } }
+
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: linear-gradient(#080e1a88, #080e1acc), url("/assets/pantallaPrincipal/pantallaPrincipal.jpeg") center / cover fixed no-repeat; }
 body.in-combat { background: #101521; }
 .menu-brand { text-align: center; }
@@ -232,4 +244,58 @@ body.character-screen .room-details-content { position: absolute; right: 0; bott
   body.character-screen #character-select > p { margin-bottom: var(--ui-gap); }
   body.character-screen .characters button { height: clamp(82px, calc((100dvh - 130px) / 2), 130px); }
   body.character-screen #room-info:not([hidden]) { right: .6rem; bottom: .4rem; }
+}
+
+/* Espera y resultados se distribuyen en dos columnas en horizontal. */
+@media (orientation: landscape) {
+  body.waiting-screen, body.result-screen { display: block; min-height: 100dvh; }
+  body.waiting-screen main, body.result-screen main { position: relative; box-sizing: border-box; width: 100%; min-height: 100dvh; margin: 0; padding: .6rem max(3.5rem, env(safe-area-inset-right)) .6rem .6rem; border: 0; border-radius: 0; background: #0b1427dd; }
+  body.waiting-screen main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'status warmup' 'players warmup' 'room warmup' 'controls warmup' 'offer warmup'; gap: var(--ui-gap); align-content: start; }
+  body.waiting-screen main > :not(#message):not(#room-info):not(#warmup):not(#bot-offer):not(#lobby-controls):not(#players-panel) { display: none; }
+  body.waiting-screen #message { grid-area: status; margin: 0; }
+  body.waiting-screen #players-panel { grid-area: players; margin: 0; }
+  body.waiting-screen #players-panel h2 { margin: 0; }
+  body.waiting-screen #players-panel ul { margin: .25rem 0; }
+  body.waiting-screen #players-panel li { margin: .25rem 0; padding: .35rem .5rem; }
+  body.waiting-screen #room-info { grid-area: room; margin: 0; }
+  body.waiting-screen #lobby-controls { grid-area: controls; }
+  body.waiting-screen #bot-offer { grid-area: offer; margin: 0; }
+  body.waiting-screen #bot-offer p { display: none; }
+  body.waiting-screen #bot-offer h2 { margin: .2rem 0; font-size: 1rem; }
+  body.waiting-screen #bot-offer label { margin: .2rem 0; }
+  body.waiting-screen #offer-level { padding: .4rem; min-height: 44px; }
+  body.waiting-screen #warmup { grid-area: warmup; box-sizing: border-box; margin: 0; max-height: calc(100dvh - 1.2rem); overflow-y: auto; }
+  body.waiting-screen #warmup .note { display: none; }
+  body.waiting-screen #warmup h2, body.waiting-screen #warmup h3, body.waiting-screen #warmup p { margin: .2rem 0; }
+  body.waiting-screen #warmup .answers button { min-height: 44px; padding: .4rem; }
+  body.result-screen main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'result summary' 'rematch summary'; gap: var(--ui-gap); align-content: start; }
+  body.result-screen main > :not(#match-result):not(#match-summary):not(#rematch) { display: none; }
+  body.result-screen #match-result { grid-area: result; margin: 0; }
+  body.result-screen #rematch { grid-area: rematch; margin: 0; }
+  body.result-screen #rematch p { margin: .3rem 0; }
+  body.result-screen #match-summary { grid-area: summary; margin: 0; max-height: calc(100dvh - 1.2rem); overflow-y: auto; }
+  body.result-screen #match-summary h2 { margin: 0 0 .35rem; }
+  body.result-screen .summary-players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-gap); }
+  body.result-screen .summary-card { padding: .5rem; font-size: .8rem; }
+}
+
+.account-return { display: none; }
+@media (orientation: landscape) {
+  body.account-screen { display: block; min-height: 100dvh; }
+  body.account-screen main { position: relative; box-sizing: border-box; width: 100%; min-height: 100dvh; margin: 0; padding: .6rem max(3.5rem, env(safe-area-inset-right)) .6rem .6rem; border: 0; border-radius: 0; background: #0b1427dd; }
+  body.account-screen main > :not(.account-settings) { display: none; }
+  body.account-screen .account-settings { box-sizing: border-box; width: min(100%, 700px); margin: 0 auto; padding: .7rem; }
+  body.account-screen .account-settings > summary { display: none; }
+  body.account-screen .account-return { display: inline-block; min-height: 44px; margin-bottom: .2rem; }
+  body.account-screen #account-panel { margin: 0; }
+  body.account-screen #account-title { margin: .2rem 0; }
+  body.account-screen #account-panel > .note { display: none; }
+  body.account-screen #account-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-gap); }
+  body.account-screen #account-form[hidden] { display: none; }
+  body.account-screen #account-form label { margin: .2rem 0 0; }
+  body.account-screen #account-form input { box-sizing: border-box; width: 100%; min-width: 0; }
+  body.account-screen #account-form .note { grid-column: 1 / -1; margin: 0; }
+  body.account-screen #account-form .form-row { grid-column: 1 / -1; }
+  body.account-screen #account-message { margin: .3rem 0; }
+  body.account-screen #account-current { max-height: 65dvh; overflow-y: auto; }
 }

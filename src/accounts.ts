@@ -11,6 +11,13 @@ export function canonicalUsername(input: unknown): string | null {
   const username = input.trim().replace(/^@/, '').toLowerCase();
   return /^[a-z0-9_]{3,20}$/.test(username) ? username : null;
 }
+export function canonicalEmail(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  const email = input.trim().toLowerCase();
+  if (email.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(email)) return null;
+  const [local] = email.split('@');
+  return local.length <= 64 && !local.startsWith('.') && !local.endsWith('.') && !local.includes('..') ? email : null;
+}
 function validPassword(value: unknown): value is string {
   return typeof value === 'string' && value.length >= 12 && Buffer.byteLength(value, 'utf8') <= 256;
 }
@@ -24,6 +31,7 @@ export class AccountStore {
     this.db = new DatabaseSync(filename);
     this.db.exec(`PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS user_emails (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, email TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS guest_trials (token_hash TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS match_history (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, played_at INTEGER NOT NULL, outcome TEXT NOT NULL, reason TEXT NOT NULL, mode TEXT NOT NULL, correct INTEGER NOT NULL, incorrect INTEGER NOT NULL, timeout INTEGER NOT NULL, best_streak INTEGER NOT NULL, damage_dealt INTEGER NOT NULL);
@@ -49,6 +57,33 @@ export class AccountStore {
     const username = canonicalUsername(name);
     if (!username || typeof password !== 'string' || Buffer.byteLength(password, 'utf8') > 256) return null;
     const row = this.db.prepare('SELECT id, username, salt, password_hash FROM users WHERE username = ?').get(username) as {id: string; username: string; salt: string; password_hash: string} | undefined;
+    const hash = await passwordHash(password, row?.salt ?? '00000000000000000000000000000000');
+    const expected = row ? Buffer.from(row.password_hash, 'hex') : Buffer.alloc(64);
+    return timingSafeEqual(hash, expected) && row ? { id: row.id, username: row.username } : null;
+  }
+  async registerWithEmail(name: unknown, rawEmail: unknown, password: unknown): Promise<{ok: true; user: Account} | {ok: false; error: string}> {
+    const username = canonicalUsername(name), email = canonicalEmail(rawEmail);
+    if (!username) return { ok: false, error: 'El usuario debe tener entre 3 y 20 letras sin acentos, números o guiones bajos.' };
+    if (!email) return { ok: false, error: 'Escribe un correo electrónico válido.' };
+    if (!validPassword(password)) return { ok: false, error: 'La contraseña debe tener al menos 12 caracteres y no superar 256 bytes.' };
+    const salt = randomBytes(16).toString('hex'), hash = await passwordHash(password, salt), id = randomUUID();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('INSERT INTO users (id, username, salt, password_hash) VALUES (?, ?, ?, ?)').run(id, username, salt, hash.toString('hex'));
+      this.db.prepare('INSERT INTO user_emails (user_id, email) VALUES (?, ?)').run(id, email);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      if (this.isReserved(username)) return { ok: false, error: 'Este nombre de usuario ya está registrado.' };
+      if (this.db.prepare('SELECT user_id FROM user_emails WHERE email = ?').get(email)) return { ok: false, error: 'Este correo ya está registrado.' };
+      throw error;
+    }
+    return { ok: true, user: { id, username } };
+  }
+  async loginWithEmail(rawEmail: unknown, password: unknown): Promise<Account | null> {
+    const email = canonicalEmail(rawEmail);
+    if (!email || typeof password !== 'string' || Buffer.byteLength(password, 'utf8') > 256) return null;
+    const row = this.db.prepare('SELECT users.id, users.username, users.salt, users.password_hash FROM users JOIN user_emails ON users.id = user_emails.user_id WHERE user_emails.email = ?').get(email) as {id: string; username: string; salt: string; password_hash: string} | undefined;
     const hash = await passwordHash(password, row?.salt ?? '00000000000000000000000000000000');
     const expected = row ? Buffer.from(row.password_hash, 'hex') : Buffer.alloc(64);
     return timingSafeEqual(hash, expected) && row ? { id: row.id, username: row.username } : null;

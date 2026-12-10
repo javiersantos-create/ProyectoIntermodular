@@ -56,3 +56,21 @@ test('cuenta y sesión sobreviven al reinicio sin guardar secretos en texto clar
   assert.equal(again.session(token), null);
   again.close();
 });
+
+test('registro por correo evita duplicados y conserva la unicidad del usuario', async () => {
+  const store = new AccountStore(':memory:');
+  const results = await Promise.all([
+    store.registerWithEmail('primer_usuario', ' Persona@Example.com ', 'frase segura para pruebas 1'),
+    store.registerWithEmail('segundo_usuario', 'persona@example.com', 'frase segura para pruebas 2'),
+  ]);
+  assert.equal(results.filter(result => result.ok).length, 1);
+  const winner = results.find(result => result.ok); assert.ok(winner && winner.ok);
+  const loserName = winner.user.username === 'primer_usuario' ? 'segundo_usuario' : 'primer_usuario';
+  assert.equal(store.isReserved(loserName), false, 'el registro fallido no deja un usuario huérfano');
+  const newPassword = winner.user.username === 'primer_usuario' ? 'frase segura para pruebas 1' : 'frase segura para pruebas 2';
+  assert.deepEqual(await store.loginWithEmail('PERSONA@example.com', newPassword), winner.user);
+  assert.equal(await store.loginWithEmail('persona@example.com', 'contraseña incorrecta'), null);
+  assert.equal((await store.registerWithEmail(winner.user.username.toUpperCase(), 'otro@example.com', 'frase segura para pruebas 3')).ok, false);
+  assert.equal((await store.registerWithEmail('tercero', 'no-es-correo', 'frase segura para pruebas 4')).ok, false);
+  store.close();
+});
