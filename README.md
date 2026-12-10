@@ -90,4 +90,4 @@ La pantalla de espera, el acceso local y el resultado se adaptan a una distribuc
 
 Google y Apple siguen pendientes de implementación y configuración real. Consulta [CONFIGURACION_ACCESO.md](CONFIGURACION_ACCESO.md).
 
-En combate, el botón «Poderes» despliega los comodines y el ataque especial; avisa cuando el especial está listo. El mismo diseño se utiliza contra IA y contra otra persona. En pantallas pequeñas o con textos largos, el panel de preguntas o el de poderes puede desplazarse.
+En combate, los comodines y el ataque especial están visibles; el botón avisa cuando el especial está listo. El mismo diseño se utiliza contra IA y contra otra persona. En pantallas pequeñas o con textos largos, el panel de preguntas o el de poderes puede desplazarse.

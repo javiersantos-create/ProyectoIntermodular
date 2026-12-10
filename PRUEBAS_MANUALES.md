@@ -45,5 +45,5 @@ No publiques el servidor de pruebas en Internet. Un caso fallido o no probado de
 ## Batalla horizontal
 
 - [ ] En ordenador y móvil horizontal reales, comprueba los nombres, corazones, vidas y cronómetro arriba; los dos personajes en la arena; y la pregunta con sus cuatro respuestas debajo.
-- [ ] Abre «Poderes», usa los comodines y verifica que el especial anuncia cuando está listo. Comprueba que sus controles se pueden alcanzar aunque haya texto largo.
-- [ ] Prueba una batalla contra IA y otra contra una persona; verifica que los ajustes siguen arriba a la derecha y que el reloj continúa mientras se abre la guía o los poderes.
+- [ ] Usa los comodines visibles y verifica que el especial anuncia cuando está listo. Comprueba que sus controles se pueden alcanzar aunque haya texto largo.
+- [ ] Prueba una batalla contra IA y otra contra una persona; verifica que los ajustes siguen arriba a la derecha y que el reloj continúa mientras se abre la guía.

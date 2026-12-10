@@ -154,14 +154,12 @@
       <div id="health-bars"></div>
       <p id="combat-event" role="status" aria-live="polite"></p>
     </section>
-    <details id="combat-tools">
-      <summary id="powers-summary">Poderes</summary>
+    <div id="combat-tools" role="group" aria-label="Poderes y ataque especial">
       <div class="combat-tools-panel">
       <section aria-labelledby="power-title">
         <h2 id="power-title">Tus comodines</h2>
         <p class="note">Escudo: bloquea un golpe. Robo de vida: cura al acertar. Niebla: dificulta ver el escenario rival.</p>
         <div id="powerups" class="powerups"></div>
-        <p id="power-status" role="status" aria-live="polite"></p>
       </section>
       <section aria-labelledby="ultimate-title">
         <h2 id="ultimate-title">Ataque especial</h2>
@@ -170,7 +168,8 @@
         <button id="ultimate-button" type="button" disabled>Lanzar especial</button>
       </section>
       </div>
-    </details>
+      <p id="power-status" role="status" aria-live="polite"></p>
+    </div>
     <p id="match-result" class="match-result" role="status" aria-live="polite"></p>
     <section id="match-summary" hidden aria-labelledby="summary-title">
       <h2 id="summary-title">Resumen del combate</h2>

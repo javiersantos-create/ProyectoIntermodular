@@ -23,8 +23,7 @@ test('el servidor entrega la guía y la carga antes de la aplicación', async (t
   assert.ok(html.indexOf('class="setup-settings"') < html.indexOf('<main id="game-app">'), 'los ajustes globales no dependen de la visibilidad de una pantalla');
   assert.equal((await fetch(`${url}/battle-music.js`)).status, 200);
   assert.match(html, /id="combat-impact" class="combat-impact" aria-hidden="true" hidden/);
-  assert.match(html, /<details id="combat-tools">/);
-  assert.match(html, /id="powers-summary"/);
+  assert.match(html, /id="combat-tools" role="group"/);
   assert.match(html, /id="game-guide" aria-labelledby="guide-title"/);
   assert.equal((html.match(/class="guide-open"/g) ?? []).length, 1);
   const script = await fetch(`${url}/guide.js`); assert.equal(script.status, 200);
