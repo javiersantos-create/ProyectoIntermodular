@@ -47,3 +47,6 @@ No publiques el servidor de pruebas en Internet. Un caso fallido o no probado de
 - [ ] En ordenador y móvil horizontal reales, comprueba los nombres, corazones, vidas y cronómetro arriba; los dos personajes en la arena; y la pregunta con sus cuatro respuestas debajo.
 - [ ] Usa los comodines visibles y verifica que el especial anuncia cuando está listo. Comprueba que sus controles se pueden alcanzar aunque haya texto largo.
 - [ ] Prueba una batalla contra IA y otra contra una persona; verifica que los ajustes siguen arriba a la derecha y que el reloj continúa mientras se abre la guía.
+
+- [ ] Al terminar una batalla, comprueba que resultado, estadísticas y revancha quedan centrados y accesibles en móvil y ordenador.
+- [ ] Comprueba que el escenario llena el fondo, que las preguntas se leen y que los dos comodines siguen visibles.

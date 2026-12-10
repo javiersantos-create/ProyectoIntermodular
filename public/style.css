@@ -268,12 +268,12 @@ body.character-screen .room-details-content { position: absolute; right: 0; bott
   body.waiting-screen #warmup .note { display: none; }
   body.waiting-screen #warmup h2, body.waiting-screen #warmup h3, body.waiting-screen #warmup p { margin: .2rem 0; }
   body.waiting-screen #warmup .answers button { min-height: 44px; padding: .4rem; }
-  body.result-screen main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'result summary' 'rematch summary'; gap: var(--ui-gap); align-content: start; }
+  body.result-screen main { display: grid; grid-template-columns: minmax(0, min(780px, 100%)); grid-template-areas: 'result' 'summary' 'rematch'; gap: var(--ui-gap); justify-content: center; align-content: center; text-align: center; }
   body.result-screen main > :not(#match-result):not(#match-summary):not(#rematch) { display: none; }
   body.result-screen #match-result { grid-area: result; margin: 0; }
   body.result-screen #rematch { grid-area: rematch; margin: 0; }
   body.result-screen #rematch p { margin: .3rem 0; }
-  body.result-screen #match-summary { grid-area: summary; margin: 0; max-height: calc(100dvh - 1.2rem); overflow-y: auto; }
+  body.result-screen #match-summary { grid-area: summary; margin: 0; max-height: 42dvh; overflow-y: auto; }
   body.result-screen #match-summary h2 { margin: 0 0 .35rem; }
   body.result-screen .summary-players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-gap); }
   body.result-screen .summary-card { padding: .5rem; font-size: .8rem; }
@@ -304,8 +304,8 @@ body.character-screen .room-details-content { position: absolute; right: 0; bott
 #combat-tools { display: none; }
 body.in-combat #combat-tools { display: block; }
 @media (orientation: landscape) {
-  body.in-combat { display: block; min-height: 100dvh; }
-  body.in-combat main { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(78px, .9fr) auto minmax(0, 1.1fr); grid-template-areas: 'combat' 'tools' 'quiz'; align-items: stretch; gap: var(--ui-gap); width: 100%; height: 100dvh; margin: 0; padding: .5rem max(.5rem, env(safe-area-inset-right)) .5rem .5rem; border: 0; border-radius: 0; background: #0b1427dd; }
+  body.in-combat { display: block; min-height: 100dvh; background-size: cover; background-position: center; background-repeat: no-repeat; }
+  body.in-combat main { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(78px, 1.3fr) auto minmax(140px, .7fr); grid-template-areas: 'combat' 'tools' 'quiz'; align-items: stretch; gap: var(--ui-gap); width: 100%; height: 100dvh; margin: 0; padding: .5rem max(.5rem, env(safe-area-inset-right)) .5rem .5rem; border: 0; border-radius: 0; background: linear-gradient(#0b142766, #0b142755); }
   body.in-combat main > :not(#combat):not(#quiz):not(#combat-tools) { display: none; }
   body.in-combat #combat { position: relative; grid-area: combat; display: flex; flex-direction: column; gap: .25rem; box-sizing: border-box; min-width: 0; min-height: 0; height: 100%; max-height: none; margin: 0; overflow: hidden; }
   body.in-combat #combat > h2 { position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); margin: 0; font-size: 0; }
@@ -315,9 +315,9 @@ body.in-combat #combat-tools { display: block; }
   body.in-combat .health-row:last-child progress { direction: rtl; }
   body.in-combat .health-row label { margin: 0; font-size: clamp(.7rem, 1.9vh, .95rem); line-height: 1.1; }
   body.in-combat .health-row progress { display: block; height: .9rem; }
-  body.in-combat #arena { flex: 1 1 auto; min-height: 35px; }
-  body.in-combat .fighters { box-sizing: border-box; height: 100%; min-height: 35px; align-items: center; }
-  body.in-combat .fighter img { width: clamp(60px, 13vw, 180px); height: clamp(35px, 18vh, 170px); }
+  body.in-combat #arena { flex: 1 1 auto; min-height: 35px; background-image: none !important; }
+  body.in-combat .fighters { box-sizing: border-box; height: 100%; min-height: 35px; align-items: end; }
+  body.in-combat .fighter img { width: clamp(65px, 15vw, 210px); height: clamp(45px, 26vh, 220px); }
   body.in-combat .fighter span { font-size: clamp(.6rem, 1.6vh, .82rem); line-height: 1.05; }
   body.in-combat #combat-event { position: absolute; z-index: 2; left: .3rem; top: 2.8rem; margin: 0; padding: .15rem .3rem; background: #0a1021cf; border-radius: .3rem; font-size: .72rem; line-height: 1.1; }
   body.in-combat #combat-event:empty { display: none; }

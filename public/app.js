@@ -224,7 +224,7 @@ function resetSession(text) {
   characterSelect.hidden = true; combatEvent.textContent = ''; combatConnection.hidden = true; combatConnection.textContent = ''; matchSummary.hidden = true; summaryPlayers.replaceChildren();
   gameActive = false; privateState = null; clearTimeout(fogTimer); clearTimeout(ultimateTimer); clearTimeout(combatEffectTimer); arena.classList.remove('fogged', 'ultimate-hit', 'home-ultimate', 'home-finale', 'impact-shake');
   combatImpact.hidden = true; combatImpact.textContent = '';
-  activeStageUrl = null; arenaFlair.hidden = true; arenaFlair.textContent = '';
+  activeStageUrl = null; document.body.style.backgroundImage = ''; arenaFlair.hidden = true; arenaFlair.textContent = '';
   list.replaceChildren(); count.textContent = '0 / 2'; form.hidden = false; accountPanel.hidden = false;
   button.disabled = !socket.connected; message.textContent = text; matchResult.textContent = '';
 }
@@ -306,6 +306,7 @@ function showArena(match) {
   arenaFlair.hidden = true; arenaFlair.textContent = '';
   activeStageUrl = match.stageUrl || null;
   arena.style.backgroundImage = activeStageUrl ? `url("${activeStageUrl}")` : '';
+  document.body.style.backgroundImage = arena.style.backgroundImage;
   fighters.replaceChildren();
   match.players.forEach((player) => {
     const character = characters.find((item) => item.id === player.characterId);
@@ -431,7 +432,7 @@ socket.on('match:finished', (match) => {
   gameGuide.close();
   combatConnection.hidden = true; combatConnection.textContent = '';
   document.body.classList.remove('in-combat');
-  document.body.classList.add('result-screen');
+  document.body.classList.add('result-screen'); document.body.style.backgroundImage = '';
   gameActive = false; renderPowers(); clearTimeout(fogTimer); arena.classList.remove('fogged');
   clearInterval(matchInterval); clearInterval(interval); quiz.hidden = true;
   showHealth(match.players);

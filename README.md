@@ -91,3 +91,5 @@ La pantalla de espera, el acceso local y el resultado se adaptan a una distribuc
 Google y Apple siguen pendientes de implementación y configuración real. Consulta [CONFIGURACION_ACCESO.md](CONFIGURACION_ACCESO.md).
 
 En combate, los comodines y el ataque especial están visibles; el botón avisa cuando el especial está listo. El mismo diseño se utiliza contra IA y contra otra persona. En pantallas pequeñas o con textos largos, el panel de preguntas o el de poderes puede desplazarse.
+
+En horizontal, el escenario ocupa el fondo de la batalla y los luchadores se sitúan cerca de las preguntas. Al terminar, el resultado y las estadísticas se agrupan en el centro; en pantallas pequeñas el resumen puede desplazarse.
