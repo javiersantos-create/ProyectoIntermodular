@@ -12,12 +12,20 @@
   <script src="/battle-music.js" defer></script>
   <script src="/room-invite.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/home-menu.js" defer></script>
 </head>
 <body>
   <aside class="rotate-notice" aria-label="Orientación del dispositivo">
     <div><p class="rotate-icon" aria-hidden="true">↻</p><h2>Gira tu móvil</h2><p>Trivia Fighter se juega en horizontal.</p><p>Si ya estás en una partida, el tiempo sigue contando mientras giras el dispositivo.</p></div>
   </aside>
-  <main>
+  <section id="home-menu" class="home-menu" aria-label="Menú principal de Trivia Fighter" hidden>
+    <img class="home-art" src="/assets/pantallaPrincipal/menu-trivia.jpg" alt="Trivia Fighter, escenario de combate">
+    <div class="home-actions">
+      <button id="home-play" type="button">Jugar</button>
+      <button id="home-account" type="button">Iniciar sesión o crear cuenta</button>
+    </div>
+  </section>
+  <main id="game-app">
     <header class="menu-brand">
       <h1><img src="/assets/logo/logo.jpeg" alt="Trivia Fighter"></h1>
       <p>¡Demuestra lo que sabes y prepárate para combatir!</p>
@@ -30,6 +38,7 @@
       <summary>Iniciar sesión o crear cuenta</summary>
     <section id="account-panel" aria-labelledby="account-title">
       <h2 id="account-title">Tu cuenta</h2>
+      <p class="note">Acceso actual con nombre de usuario y contraseña. Google, Apple y correo electrónico están pendientes de integración.</p>
       <p class="note">Puedes iniciar una partida de prueba como invitado. Para jugar después, crea una cuenta o inicia sesión. Los usuarios registrados se muestran con @.</p>
       <form id="account-form">
         <label for="account-username">Nombre de usuario</label>
@@ -55,6 +64,7 @@
     </section>
     </details>
     <form id="join-form">
+      <button id="home-return" type="button">← Volver al menú</button>
       <label for="name">Nombre de usuario</label>
       <div class="form-row"><input id="name" name="name" minlength="2" maxlength="21" required autocomplete="nickname" placeholder="Tu nombre"></div>
       <label for="mode">Modo de juego</label>

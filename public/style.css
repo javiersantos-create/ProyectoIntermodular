@@ -1,5 +1,17 @@
 :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101521; color: #f1f5ff; }
 .rotate-notice { display: none; }
+
+/* Portada a pantalla completa con arte proporcionado para el menú. */
+body.home-visible { display: block; overflow: hidden; background: #070b16; }
+.home-menu:not([hidden]) { position: fixed; inset: 0; z-index: 1; margin: 0; overflow: hidden; background: linear-gradient(#080b1933, #080b1955), url("/assets/pantallaPrincipal/menu-trivia.jpg") center / cover no-repeat; }
+.home-art { width: 100%; height: 100%; display: block; object-fit: contain; }
+.home-actions { position: absolute; inset: auto 0 max(2%, env(safe-area-inset-bottom)) 0; display: flex; flex-direction: column; align-items: center; gap: clamp(.25rem, 1vh, .6rem); padding: 0 1rem; }
+.home-actions button { min-width: min(260px, 85vw); min-height: 44px; padding: .5rem 1.2rem; color: #fff; border: 1px solid #ffc772; box-shadow: 0 3px 14px #000b; font-size: clamp(.9rem, 2.4vh, 1.15rem); }
+#home-play { background: linear-gradient(180deg, #f8a82d, #a73717); text-transform: uppercase; letter-spacing: .08em; }
+#home-account { background: #132944ef; border-color: #69d6f1; }
+#home-return { margin: .5rem 0; background: #273f51; color: white; }
+@media (max-height: 400px) { .home-actions { gap: .2rem; bottom: max(1%, env(safe-area-inset-bottom)); } .home-actions button { min-height: 44px; padding: .35rem 1rem; } }
+
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: linear-gradient(#080e1a88, #080e1acc), url("/assets/pantallaPrincipal/pantallaPrincipal.jpeg") center / cover fixed no-repeat; }
 body.in-combat { background: #101521; }
 .menu-brand { text-align: center; }
