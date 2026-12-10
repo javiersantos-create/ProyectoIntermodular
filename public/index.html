@@ -103,10 +103,13 @@
     <section aria-labelledby="players-title"><h2 id="players-title">Jugadores <span id="count">0 / 2</span></h2><ul id="players"></ul></section>
     <section id="combat" hidden aria-labelledby="combat-title">
       <h2 id="combat-title">Combate <span id="match-timer"></span></h2>
+      <details class="combat-settings">
+        <summary>Ajustes y ayuda</summary>
       <button class="guide-open" type="button" aria-haspopup="dialog">Cómo jugar · el reloj sigue</button>
       <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
       <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button>
     <button class="music-toggle" type="button" aria-pressed="false">Música: desactivada</button><label class="music-volume-label">Volumen música <input class="music-volume" type="range" min="0" max="100" step="5" value="50"></label><span class="music-status" role="status" aria-live="polite"></span><p class="sound-status" role="status" aria-live="polite"></p>
+      </details>
       <p id="combat-connection" role="status" aria-live="polite" hidden></p>
       <div id="arena" class="arena"><div id="fighters" class="fighters"></div><div id="combat-impact" class="combat-impact" aria-hidden="true" hidden></div><p id="arena-flair" class="arena-flair" role="status" aria-live="polite" hidden></p></div>
       <div id="health-bars"></div>
