@@ -41,10 +41,15 @@
       <h1><img src="/assets/logo/logo.jpeg" alt="Trivia Fighter"></h1>
       <p>¡Demuestra lo que sabes y prepárate para combatir!</p>
     </header>
-    <button class="guide-open" type="button" aria-haspopup="dialog">Cómo jugar</button>
-    <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
-    <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button>
-    <button class="music-toggle" type="button" aria-pressed="false">Música: desactivada</button><label class="music-volume-label">Volumen música <input class="music-volume" type="range" min="0" max="100" step="5" value="50"></label><span class="music-status" role="status" aria-live="polite"></span><p class="sound-status" role="status" aria-live="polite"></p>
+    <details class="setup-settings">
+      <summary aria-label="Ajustes" title="Ajustes">⚙</summary>
+      <div class="settings-panel">
+        <button class="guide-open" type="button" aria-haspopup="dialog">Cómo jugar</button>
+        <div class="audio-setting"><span>Sonido</span><button class="sound-toggle audio-icon" type="button" aria-pressed="false" aria-label="Activar sonido" title="Activar sonido">🔇</button></div>
+        <div class="audio-setting"><span>Música</span><button class="music-toggle audio-icon" type="button" aria-pressed="false" aria-label="Activar música" title="Activar música">🎵</button></div>
+        <label class="music-volume-label">Volumen música <input class="music-volume" type="range" min="0" max="100" step="5" value="50"></label><span class="music-status" role="status" aria-live="polite"></span><p class="sound-status" role="status" aria-live="polite"></p>
+      </div>
+    </details>
     <details class="account-settings">
       <summary>Iniciar sesión o crear cuenta</summary>
     <section id="account-panel" aria-labelledby="account-title">
@@ -74,8 +79,8 @@
       <p id="account-message" role="status" aria-live="polite"></p>
     </section>
     </details>
-    <form id="join-form">
-      <button id="home-return" type="button">← Volver al menú</button>
+    <form id="join-form" tabindex="-1">
+      <button id="home-return" type="button" aria-label="Volver al menú" title="Volver al menú">←</button>
       <label for="name">Nombre de usuario</label>
       <div class="form-row"><input id="name" name="name" minlength="2" maxlength="21" required autocomplete="nickname" placeholder="Tu nombre"></div>
       <label for="mode">Modo de juego</label>
@@ -89,7 +94,7 @@
         <label for="private-code">Código de sala</label>
         <input id="private-code" type="text" maxlength="6" minlength="6" autocapitalize="characters" autocomplete="off" placeholder="Ejemplo: ABC234">
       </div>
-      <button class="entry-button" type="submit" disabled>Entrar</button>
+      <button class="entry-button" type="submit" disabled>Empezar partida</button>
     </form>
     <p id="message" role="status" aria-live="polite">Conectando con el servidor…</p>
     <section id="room-info" hidden aria-labelledby="room-title">
@@ -131,9 +136,9 @@
       <details class="combat-settings">
         <summary>Ajustes y ayuda</summary>
       <button class="guide-open" type="button" aria-haspopup="dialog">Cómo jugar · el reloj sigue</button>
-      <button class="effects-toggle" type="button" aria-pressed="true">Animaciones: activadas</button>
-      <button class="sound-toggle" type="button" aria-pressed="false">Sonido: desactivado</button>
-    <button class="music-toggle" type="button" aria-pressed="false">Música: desactivada</button><label class="music-volume-label">Volumen música <input class="music-volume" type="range" min="0" max="100" step="5" value="50"></label><span class="music-status" role="status" aria-live="polite"></span><p class="sound-status" role="status" aria-live="polite"></p>
+      <div class="audio-setting"><span>Sonido</span><button class="sound-toggle audio-icon" type="button" aria-pressed="false" aria-label="Activar sonido" title="Activar sonido">🔇</button></div>
+      <div class="audio-setting"><span>Música</span><button class="music-toggle audio-icon" type="button" aria-pressed="false" aria-label="Activar música" title="Activar música">🎵</button></div>
+    <label class="music-volume-label">Volumen música <input class="music-volume" type="range" min="0" max="100" step="5" value="50"></label><span class="music-status" role="status" aria-live="polite"></span><p class="sound-status" role="status" aria-live="polite"></p>
       </details>
       <p id="combat-connection" role="status" aria-live="polite" hidden></p>
       <div id="arena" class="arena"><div id="fighters" class="fighters"></div><div id="combat-impact" class="combat-impact" aria-hidden="true" hidden></div><p id="arena-flair" class="arena-flair" role="status" aria-live="polite" hidden></p></div>

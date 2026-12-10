@@ -16,8 +16,10 @@ test('el servidor entrega la guía y la carga antes de la aplicación', async (t
   assert.match(html, /id="room-invite-link" type="text" readonly/);
   assert.equal((await fetch(`${url}/room-invite.js`)).status, 200);
   assert.ok(html.indexOf('src="/battle-music.js"') >= 0 && html.indexOf('src="/battle-music.js"') < html.indexOf('src="/app.js"'));
-  assert.equal((html.match(/class="music-toggle"/g) ?? []).length, 2);
+  assert.equal((html.match(/class="music-toggle audio-icon"/g) ?? []).length, 2);
   assert.equal((html.match(/class="music-volume"/g) ?? []).length, 2);
+  assert.doesNotMatch(html, /class="effects-toggle/);
+  assert.match(html, /class="setup-settings"/);
   assert.equal((await fetch(`${url}/battle-music.js`)).status, 200);
   assert.match(html, /id="combat-impact" class="combat-impact" aria-hidden="true" hidden/);
   assert.match(html, /id="game-guide" aria-labelledby="guide-title"/);

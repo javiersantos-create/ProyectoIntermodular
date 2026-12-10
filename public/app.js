@@ -92,7 +92,7 @@ const gameGuide = createGameGuide(document.querySelector('#game-guide'), documen
 const battleMusic = createBattleMusic(window.AudioContext || window.webkitAudioContext);
 let musicEnabled = false;
 function renderMusic(message = '') {
-  document.querySelectorAll('.music-toggle').forEach(button => { button.setAttribute('aria-pressed', String(musicEnabled)); button.textContent = `Música: ${musicEnabled ? 'activada' : 'desactivada'}`; });
+  document.querySelectorAll('.music-toggle').forEach(button => { const label = `${musicEnabled ? 'Silenciar' : 'Activar'} música`; button.setAttribute('aria-pressed', String(musicEnabled)); button.setAttribute('aria-label', label); button.title = label; button.textContent = '🎵'; });
   document.querySelectorAll('.music-status').forEach(status => { status.textContent = message; });
 }
 document.querySelectorAll('.music-toggle').forEach(button => button.addEventListener('click', async () => {
@@ -110,7 +110,7 @@ document.querySelectorAll('.music-volume').forEach(slider => slider.addEventList
 }));
 
 function renderSound(message = '') {
-  document.querySelectorAll('.sound-toggle').forEach(button => { button.setAttribute('aria-pressed', String(soundEnabled)); button.textContent = `Sonido: ${soundEnabled ? 'activado' : 'desactivado'}`; });
+  document.querySelectorAll('.sound-toggle').forEach(button => { const label = `${soundEnabled ? 'Silenciar' : 'Activar'} sonido`; button.setAttribute('aria-pressed', String(soundEnabled)); button.setAttribute('aria-label', label); button.title = label; button.textContent = soundEnabled ? '🔊' : '🔇'; });
   document.querySelectorAll('.sound-status').forEach(status => { status.textContent = message; });
 }
 document.querySelectorAll('.sound-toggle').forEach(button => button.addEventListener('click', async () => {
@@ -137,11 +137,6 @@ function playTone(kind) {
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
   } catch { /* El combate sigue funcionando si el navegador bloquea audio. */ }
 }
-
-document.querySelectorAll('.effects-toggle').forEach(button => button.addEventListener('click', () => {
-  const enabled = document.body.classList.toggle('reduce-effects') === false;
-  document.querySelectorAll('.effects-toggle').forEach(toggle => { toggle.setAttribute('aria-pressed', String(enabled)); toggle.textContent = `Animaciones: ${enabled ? 'activadas' : 'desactivadas'}`; });
-}));
 
 function showGuestTrial() {
   if (!account && guestTrialAvailable !== null) accountMessage.textContent = guestTrialAvailable ? 'Puedes iniciar una partida de prueba como invitado.' : 'Ya has iniciado tu partida de prueba. Inicia sesión o crea una cuenta para volver a jugar.';

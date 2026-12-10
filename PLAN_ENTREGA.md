@@ -8,7 +8,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 - Rival simulado con tres niveles, invitado de una partida por navegador y cuentas locales con nombre único.
 - Ocho personajes y escenarios ilustrados, especialidad, rachas, dos comodines por partida y ataque especial. Una revisión visual añade recortes transparentes y movimiento de ilustraciones completas; necesita revisión en dispositivos reales.
 - Reconexión, revancha, historial privado para cuentas y estadísticas de las partidas guardadas.
-- Interfaz web en castellano, diseño horizontal inicial para móvil, opciones de sonido y animaciones.
+- Interfaz web en castellano, diseño horizontal inicial para móvil, ajustes de sonido y música; las animaciones permanecen activas, salvo la preferencia del sistema para reducir movimiento.
 - Cierre controlado de Socket.IO, también solicitado al recibir SIGINT o SIGTERM: se limpian salas y temporizadores antes de cerrar la base. Está comprobado con partidas activas y procesos reales; las partidas interrumpidas no se guardan como terminadas. Un cierre forzado o corte de corriente puede interrumpir el proceso.
 - Una prueba integrada comprueba el recorrido de dos cuentas por sala privada, espera, reconexión, historial y revancha con daño acelerado; no sustituye las pruebas visuales ni de equilibrio.
 - La guía «Cómo jugar» está disponible en el menú y el combate; falta comprobar su presentación y manejo con teclado en navegadores y dispositivos reales.

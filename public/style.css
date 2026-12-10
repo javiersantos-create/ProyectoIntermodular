@@ -126,9 +126,6 @@ section { margin-top: 1.5rem; } ul { padding: 0; list-style: none; } li { paddin
 @keyframes ultimate-flash { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 5px #ffe28a, 0 0 35px #db73ff; } }
 @keyframes home-special { 0%, 100% { box-shadow: inset 0 0 0 2px #ffe28a; } 40% { box-shadow: inset 0 0 0 5px #ffe28a, inset 0 0 45px #ce69df; } }
 @media (prefers-reduced-motion: reduce) { .arena.fogged .fighters { filter: none; opacity: .65; } .arena.ultimate-hit { animation: none; outline: 3px solid #ffe28a; } }
-body.reduce-effects .fighter.fighter-attacking img { filter: drop-shadow(0 8px 8px #0009); }
-body.reduce-effects .fighter, body.reduce-effects .combat-impact, body.reduce-effects .arena.impact-shake, body.reduce-effects .arena.ultimate-hit, body.reduce-effects .arena.ultimate-hit::after { animation: none !important; }
-body.reduce-effects .arena.ultimate-hit::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .fighter.fighter-attacking img { filter: drop-shadow(0 8px 8px #0009); } .fighter, .combat-impact, .arena.impact-shake, .arena.ultimate-hit::after { animation: none !important; } .arena.ultimate-hit::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { .arena.ultimate-hit.home-ultimate { animation: none; outline: 3px solid #ffe28a; } }
 progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
@@ -171,4 +168,40 @@ progress { width: 100%; height: 1.1rem; accent-color: #80e3cb; }
   body.in-combat button { min-height: 44px; padding: .45rem .6rem; }
   body.in-combat #quiz { position: sticky; top: .8rem; }
   body.in-combat .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Pantalla de entrada basada en el boceto: logo, ajustes, formulario y vuelta. */
+.setup-settings { position: relative; z-index: 4; }
+.setup-settings summary { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #152840e8; color: #fff; font-size: 1.7rem; cursor: pointer; list-style: none; }
+.setup-settings summary::-webkit-details-marker { display: none; }
+.setup-settings summary:focus-visible { outline: 3px solid #f6d66d; outline-offset: 3px; }
+.settings-panel { position: absolute; right: 0; top: 50px; width: min(280px, 85vw); box-sizing: border-box; padding: .8rem; border: 1px solid #6983a0; border-radius: .8rem; background: #16243bf5; box-shadow: 0 8px 30px #000b; }
+.audio-setting { display: inline-flex; align-items: center; gap: .35rem; margin: .25rem .4rem .25rem 0; font-size: .85rem; }
+.audio-icon { position: relative; width: 44px; height: 44px; padding: 0; font-size: 1.25rem; }
+.music-toggle[aria-pressed="false"]::after { content: ''; position: absolute; width: 28px; height: 3px; left: 8px; top: 20px; background: #d5293c; transform: rotate(-45deg); box-shadow: 0 0 2px #fff; }
+body.setup-screen { display: block; min-height: 100dvh; }
+body.setup-screen main { position: relative; box-sizing: border-box; width: 100%; min-height: 100dvh; margin: 0; padding: 1rem; border: 0; border-radius: 0; background: #0b1427aa; }
+body.setup-screen main > :not(.menu-brand):not(.setup-settings):not(#join-form):not(#message) { display: none; }
+body.setup-screen .menu-brand { position: absolute; left: 1rem; top: 1rem; }
+body.setup-screen .menu-brand img { width: clamp(75px, 14vw, 150px); max-height: 110px; object-fit: contain; border-radius: .5rem; }
+body.setup-screen .menu-brand p { display: none; }
+body.setup-screen .setup-settings { position: absolute; right: 1rem; top: 1rem; }
+body.setup-screen #join-form { display: grid; gap: .35rem; box-sizing: border-box; width: min(420px, 74vw); margin: 0 auto; padding-top: max(20vh, 55px); }
+body.setup-screen #join-form label { margin: .3rem 0 0; }
+body.setup-screen #join-form input, body.setup-screen #join-form select { box-sizing: border-box; width: 100%; }
+body.setup-screen #bot-level-field .note { display: none; }
+body.setup-screen #join-form .entry-button { justify-self: center; min-width: 180px; margin: .5rem 0 0; }
+body.setup-screen #home-return { position: fixed; left: 1rem; bottom: max(1rem, env(safe-area-inset-bottom)); width: 48px; height: 48px; margin: 0; padding: 0; font-size: 1.7rem; }
+body.setup-screen #message { text-align: center; margin: .3rem auto; font-size: .85rem; }
+@media (max-height: 420px) and (orientation: landscape) {
+  body.setup-screen main { padding: .5rem; }
+  body.setup-screen .menu-brand { top: .5rem; left: .5rem; }
+  body.setup-screen .menu-brand img { width: 78px; height: 68px; }
+  body.setup-screen .setup-settings { top: .5rem; right: .5rem; }
+  body.setup-screen #join-form { width: min(360px, 65vw); padding-top: 8vh; gap: .1rem; }
+  body.setup-screen #join-form label { margin: .1rem 0 0; font-size: .85rem; }
+  body.setup-screen #join-form input, body.setup-screen #join-form select { padding: .4rem; min-height: 40px; }
+  body.setup-screen #join-form .entry-button { margin-top: .3rem; padding: .4rem .8rem; min-height: 44px; }
+  body.setup-screen #home-return { left: .5rem; bottom: .5rem; }
+  body.setup-screen #message { margin: .1rem auto; }
 }

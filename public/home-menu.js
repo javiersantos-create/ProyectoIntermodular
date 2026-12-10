@@ -5,23 +5,30 @@
   const account = document.querySelector('.account-settings');
   const signIn = document.querySelector('#sign-in-dialog');
   const providerMessage = document.querySelector('#provider-message');
+  const joinForm = document.querySelector('#join-form');
+  let setupMode = false;
+  const syncSetup = () => document.body.classList.toggle('setup-screen', setupMode && !joinForm.hidden);
   const showApp = (login) => {
     home.hidden = true;
     app.hidden = false;
     document.body.classList.remove('home-visible');
+    setupMode = !login;
+    syncSetup();
     if (login) {
       account.open = true;
       account.scrollIntoView({ block: 'start' });
       document.querySelector('#account-username').focus({ preventScroll: true });
     } else {
       window.scrollTo(0, 0);
-      document.querySelector('#name').focus({ preventScroll: true });
+      joinForm.focus({ preventScroll: true });
     }
   };
   const showHome = (focusButton = false) => {
     app.hidden = true;
     home.hidden = false;
     document.body.classList.add('home-visible');
+    setupMode = false;
+    syncSetup();
     window.scrollTo(0, 0);
     if (focusButton) document.querySelector('#home-play').focus({ preventScroll: true });
   };
@@ -36,6 +43,7 @@
   }));
   document.querySelector('#existing-account').addEventListener('click', () => { signIn.close(); showApp(true); });
   document.querySelector('#home-return').addEventListener('click', () => showHome(true));
+  new MutationObserver(syncSetup).observe(joinForm, { attributes: true, attributeFilter: ['hidden'] });
   // Una sesión en recuperación debe seguir visible sin interrumpir el combate.
   if (!sessionStorage.getItem('trivia-fighter-session')) showHome();
 })();
