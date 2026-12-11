@@ -21,3 +21,13 @@ La integración del portfolio y el alojamiento del juego son cosas distintas: el
 - Acción: «Jugar a la demostración», «Jugar a la demostració» o «Play the demo» según el idioma.
 
 La propuesta visual es una maqueta de integración. No acredita que el juego esté publicado ni garantiza que el enlace siga funcionando. La configuración de DNS, servidores o credenciales debe comprobarse por separado; no registrar claves en Git.
+
+## Preparar una copia sin modificar el original
+
+Con los tres archivos actuales descargados del alojamiento en una carpeta privada y una dirección HTTPS del juego ya comprobada, se puede generar una propuesta en una carpeta nueva:
+
+```sh
+node tools/prepare-portfolio.cjs /ruta/absoluta/original /ruta/absoluta/propuesta-nueva https://direccion-real-del-juego.example/
+```
+
+La dirección del ejemplo debe sustituirse; no es una dirección activa. La herramienta genera únicamente `index.html`, `javier.js` y `javier.css`, mantiene el original, rechaza un destino existente o una tarjeta duplicada y se detiene si no reconoce las tres traducciones y la estructura esperada. No modifica ni publica la web. Hay que revisar el resultado y comparar los archivos actuales del alojamiento antes de publicarlos.
