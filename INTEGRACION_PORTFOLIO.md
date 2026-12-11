@@ -1,12 +1,12 @@
 # Preparación de Trivia Fighter para el portfolio
 
-La web pública `javiersantosdev.es` tiene una sección `#projectes`, filtros y textos en catalán, castellano e inglés. La propuesta preparada añade una tarjeta en la categoría web, con título, descripción, tecnologías y enlace al juego. La copia de revisión guardada en `Documentación/Propuesta_portfolio_Trivia_Fighter/` procede de los archivos públicos observados el 10 de diciembre de 2026; no es una copia de seguridad completa ni debe sobrescribir el sitio sin comparar los originales actuales.
+La web pública `javiersantosdev.es` tiene una sección `#projectes`, filtros y textos en catalán, castellano e inglés. La propuesta preparada añade una tarjeta en la categoría web, con título, descripción, tecnologías y enlace al juego. La copia de revisión original en `Documentación/Propuesta_portfolio_Trivia_Fighter/` procede de los archivos públicos observados el 10 de diciembre de 2026; no es una copia de seguridad completa. El 11 de diciembre se creó `Documentación/Propuesta_portfolio_Trivia_Fighter_2026-12-11/`, que muestra la acción desactivada porque el enlace temporal anterior dejó de responder. Ninguna copia debe sobrescribir el sitio sin comparar los originales actuales.
 
 ## Antes de publicar
 
 1. Disponer de una dirección HTTPS estable del juego y comprobar en ella una partida desde dos dispositivos y dos redes. Una dirección `trycloudflare.com` es temporal: no debe quedar como enlace permanente.
 2. Verificar el acceso autorizado al alojamiento del portfolio y guardar una copia privada de los archivos originales. Comparar sus versiones actuales con las de la propuesta.
-3. Añadir solo la tarjeta, el estilo necesario y las traducciones en `index.html`, `javier.css` y `javier.js`. Mantener los demás proyectos, traducciones y filtros. Sustituir el enlace de prueba por la dirección HTTPS comprobada.
+3. Añadir solo la tarjeta, el estilo necesario y las traducciones en `index.html`, `javier.css` y `javier.js`. Mantener los demás proyectos, traducciones y filtros. Convertir la acción desactivada en un enlace a la dirección HTTPS comprobada.
 4. Revisar la tarjeta y el botón en los tres idiomas y los filtros, en ordenador y móvil. Confirmar que el botón abre el juego y no afecta a la navegación existente.
 5. Publicar mediante el mecanismo del alojamiento y volver a verificar la página pública. Conservar la copia original para poder recuperar la versión anterior.
 
