@@ -1,0 +1,23 @@
+# Preparación de Trivia Fighter para el portfolio
+
+La web pública `javiersantosdev.es` tiene una sección `#projectes`, filtros y textos en catalán, castellano e inglés. La propuesta preparada añade una tarjeta en la categoría web, con título, descripción, tecnologías y enlace al juego. La copia de revisión guardada en `Documentación/Propuesta_portfolio_Trivia_Fighter/` procede de los archivos públicos observados el 10 de diciembre de 2026; no es una copia de seguridad completa ni debe sobrescribir el sitio sin comparar los originales actuales.
+
+## Antes de publicar
+
+1. Disponer de una dirección HTTPS estable del juego y comprobar en ella una partida desde dos dispositivos y dos redes. Una dirección `trycloudflare.com` es temporal: no debe quedar como enlace permanente.
+2. Verificar el acceso autorizado al alojamiento del portfolio y guardar una copia privada de los archivos originales. Comparar sus versiones actuales con las de la propuesta.
+3. Añadir solo la tarjeta, el estilo necesario y las traducciones en `index.html`, `javier.css` y `javier.js`. Mantener los demás proyectos, traducciones y filtros. Sustituir el enlace de prueba por la dirección HTTPS comprobada.
+4. Revisar la tarjeta y el botón en los tres idiomas y los filtros, en ordenador y móvil. Confirmar que el botón abre el juego y no afecta a la navegación existente.
+5. Publicar mediante el mecanismo del alojamiento y volver a verificar la página pública. Conservar la copia original para poder recuperar la versión anterior.
+
+La integración del portfolio y el alojamiento del juego son cosas distintas: el portfolio puede enlazar una aplicación web sin incluir su servidor Node.js en el alojamiento de la página. El servidor necesita estar disponible y poder recibir conexiones en tiempo real. `GUIA_INTERNET.md` describe la demostración temporal y sus límites.
+
+## Datos de la propuesta
+
+- Nombre: Trivia Fighter.
+- Categoría: desarrollo web / juego multijugador.
+- Descripción: juego de preguntas y combates en tiempo real para dos personas o contra la IA.
+- Tecnologías: TypeScript, Socket.IO y SQLite.
+- Acción: «Jugar a la demostración», «Jugar a la demostració» o «Play the demo» según el idioma.
+
+La propuesta visual es una maqueta de integración. No acredita que el juego esté publicado ni garantiza que el enlace siga funcionando. La configuración de DNS, servidores o credenciales debe comprobarse por separado; no registrar claves en Git.
