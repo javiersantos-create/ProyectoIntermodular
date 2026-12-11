@@ -101,3 +101,5 @@ Cada resultado tiene un efecto sonoro sintetizado distinto: victoria ascendente,
 Para preparar la exposición, consulta `GUIA_DEFENSA_PROYECTO.md`: arquitectura, bases de datos, conexión de dos jugadores, preguntas frecuentes y límites de la demostración.
 
 La configuración de HTTPS mediante un proxy local de confianza y la demostración temporal por Internet se explican en `GUIA_INTERNET.md`. Esta configuración es para pruebas; no convierte el proyecto en un servicio público permanente.
+
+Para preparar el servidor sin `tsx` en ejecución, instala las dependencias, ejecuta `npm run build` y después `npm run start:prod` desde la carpeta del proyecto. Los recursos de `public/` e `imagenes/` deben acompañar al servidor; `TRIVIA_DATA_DIR` debe apuntar a almacenamiento persistente. `npm run backup:prod -- /ruta/absoluta` usa el programa de copia compilado. Consulta `GUIA_INTERNET.md` antes de exponer una demostración.

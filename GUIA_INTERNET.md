@@ -4,7 +4,7 @@ Este procedimiento sirve para una demostración controlada. Mantiene el servidor
 
 ## Requisitos
 
-- Node.js 24 o superior y dependencias de desarrollo instaladas (`npm install`); el comando de inicio actual usa `tsx`.
+- Node.js 24 o superior y dependencias instaladas (`npm install`). Se compila TypeScript una vez y el servidor compilado arranca con Node.js, sin `tsx`.
 - `cloudflared` instalado desde la [documentación oficial de Cloudflare](https://developers.cloudflare.com/tunnel/downloads/).
 - Dos terminales abiertas y el ordenador encendido y conectado. Cerrar el túnel o el servidor detiene el enlace.
 
@@ -14,7 +14,8 @@ Desde la carpeta del proyecto, en la primera terminal:
 
 ```sh
 mkdir -p "$HOME/trivia-demo-datos"
-TRIVIA_HOST=127.0.0.1 TRIVIA_TRUST_LOOPBACK_PROXY=1 TRIVIA_DATA_DIR="$HOME/trivia-demo-datos" PORT=3000 npm start
+npm run build
+TRIVIA_HOST=127.0.0.1 TRIVIA_TRUST_LOOPBACK_PROXY=1 TRIVIA_DATA_DIR="$HOME/trivia-demo-datos" PORT=3000 npm run start:prod
 ```
 
 En la segunda terminal:
