@@ -43,9 +43,52 @@
     if (focusButton) document.querySelector('#home-play').focus({ preventScroll: true });
   };
   document.querySelector('#home-play').addEventListener('click', () => showApp(false));
+  const googleButton = document.querySelector('#google-signin-button');
+  const googleDialog = document.querySelector('#google-username-dialog');
+  const googleStatus = document.querySelector('#google-username-status');
+  const finishGoogle = async () => {
+    if (!await loadAccount()) { providerMessage.textContent = 'No se pudo cargar la cuenta. Recarga la página.'; return; }
+    socket.disconnect().connect();
+    if (signIn.open) signIn.close();
+    if (googleDialog.open) googleDialog.close();
+    showApp(false);
+  };
+  async function prepareGoogle() {
+    googleButton.textContent = '';
+    try {
+      const configResponse = await fetch('/api/auth/google/config', {cache: 'no-store'});
+      if (!configResponse.ok) throw new Error();
+      const config = await configResponse.json();
+      if (!config.enabled) { googleButton.textContent = 'Google todavía no está configurado.'; return; }
+      if (!window.google?.accounts?.id) await new Promise((resolve, reject) => {
+        const script = document.createElement('script'); script.src = 'https://accounts.google.com/gsi/client'; script.onload = resolve; script.onerror = reject; document.head.append(script);
+      });
+      window.google.accounts.id.initialize({ client_id: config.clientId, nonce: config.nonce, callback: async ({credential}) => {
+        try {
+          const response = await fetch('/api/auth/google/credential', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({credential})});
+          const result = await response.json();
+          if (!response.ok) { providerMessage.textContent = result.error || 'No se pudo iniciar sesión.'; return; }
+          if (result.needsUsername) { signIn.close(); googleStatus.textContent = ''; googleDialog.showModal(); document.querySelector('#google-username').focus(); return; }
+          await finishGoogle();
+        } catch { providerMessage.textContent = 'No se pudo conectar con el servidor.'; }
+      }});
+      window.google.accounts.id.renderButton(googleButton, {theme: 'outline', size: 'large', text: 'continue_with', locale: 'es'});
+    } catch { googleButton.textContent = 'No se pudo cargar Google. Comprueba tu conexión.'; }
+  }
+  document.querySelector('#google-username-cancel').addEventListener('click', () => googleDialog.close());
+  document.querySelector('#google-username-form').addEventListener('submit', async event => {
+    event.preventDefault(); googleStatus.textContent = 'Creando cuenta…';
+    try {
+      const response = await fetch('/api/auth/google/register', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({username: document.querySelector('#google-username').value})});
+      const result = await response.json();
+      if (!response.ok) { googleStatus.textContent = result.error || 'No se pudo crear la cuenta.'; return; }
+      await finishGoogle();
+    } catch { googleStatus.textContent = 'No se pudo conectar con el servidor.'; }
+  });
   document.querySelector('#home-account').addEventListener('click', () => {
-    providerMessage.textContent = 'Correo disponible para pruebas locales. Google y Apple requieren configuración.';
+    providerMessage.textContent = 'Elige cómo quieres acceder.';
     signIn.showModal();
+    prepareGoogle();
   });
   document.querySelector('#sign-in-close').addEventListener('click', () => signIn.close());
   signIn.querySelectorAll('[data-provider]').forEach(button => button.addEventListener('click', () => {

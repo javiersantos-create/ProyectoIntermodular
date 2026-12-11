@@ -1,6 +1,8 @@
 import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { AccountStore, HistoryFilter } from './accounts';
+import { randomBytes } from 'node:crypto';
+import { verifyGoogleCredential } from './google-auth';
 
 const COOKIE = 'trivia_session';
 const GUEST_COOKIE = 'trivia_guest';
@@ -15,7 +17,7 @@ export const readGuestCookie = (header: string | undefined) => readCookie(header
 function setCookie(req: Request, res: Response, token: string, maxAge: number) {
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/', maxAge });
 }
-export function installAuth(app: Express, accounts: AccountStore, guestTrial = false) {
+export function installAuth(app: Express, accounts: AccountStore, guestTrial = false, googleVerify = verifyGoogleCredential) {
   const attempts = new Map<string, { count: number; reset: number }>();
   app.use('/api/auth', express.json({ limit: '8kb' }));
   app.use('/api/auth', (req, res, next) => {
@@ -35,6 +37,59 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
     if (entry.count > 20) { res.status(429).json({ error: 'Demasiados intentos. Prueba más tarde.' }); return true; }
     return false;
   };
+  // Pruebas iniciales de un solo proceso. No se vinculan cuentas por correo.
+  const googleClientId = process.env.TRIVIA_GOOGLE_CLIENT_ID ?? '';
+  const googleNonces = new Map<string, number>();
+  const googlePending = new Map<string, {subject: string; expires: number}>();
+  const googleTransportOK = (req: Request) => req.secure || (req.hostname === 'localhost' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip ?? ''));
+  const cleanGoogle = () => { const now = Date.now(); for (const [k,v] of googleNonces) if (v <= now) googleNonces.delete(k); for (const [k,v] of googlePending) if (v.expires <= now) googlePending.delete(k); };
+  app.get('/api/auth/google/config', (req, res) => {
+    if (!googleTransportOK(req)) return res.json({enabled: false});
+    if (!googleClientId || !/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClientId)) return res.json({enabled: false});
+    if (limit(req, res)) return;
+    cleanGoogle();
+    if (googleNonces.size >= 10000) return res.status(503).json({error: 'Inténtalo más tarde.'});
+    const nonce = randomBytes(32).toString('hex'); googleNonces.set(nonce, Date.now() + 5 * 60 * 1000);
+    res.cookie('trivia_google_nonce', nonce, {httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api/auth/google', maxAge: 5 * 60 * 1000});
+    res.json({enabled: true, clientId: googleClientId, nonce});
+  });
+  app.post('/api/auth/google/credential', async (req, res) => {
+    if (!googleTransportOK(req)) return res.status(403).json({error: 'Google requiere HTTPS o localhost.'});
+    if (!googleClientId) return res.status(503).json({error: 'Google no está configurado.'});
+    if (limit(req, res)) return;
+    const nonce = readCookie(req.headers.cookie, 'trivia_google_nonce');
+    const expires = nonce && googleNonces.get(nonce);
+    if (nonce) googleNonces.delete(nonce);
+    res.clearCookie('trivia_google_nonce', {path: '/api/auth/google'});
+    if (!nonce || !expires || expires <= Date.now() || typeof req.body?.credential !== 'string' || req.body.credential.length > 4096) return res.status(400).json({error: 'La solicitud de Google ha caducado. Inténtalo de nuevo.'});
+    const identity = await googleVerify(req.body.credential, googleClientId);
+    if (!identity || identity.nonce !== nonce) return res.status(401).json({error: 'No se pudo verificar el acceso con Google.'});
+    const user = accounts.googleUser(identity.sub);
+    if (user) {
+      accounts.revoke(readSessionCookie(req.headers.cookie)); setCookie(req, res, accounts.createSession(user), 7 * 24 * 60 * 60 * 1000);
+      return res.json({ok: true, user});
+    }
+    cleanGoogle();
+    if (googlePending.size >= 10000) return res.status(503).json({error: 'Inténtalo más tarde.'});
+    const pending = randomBytes(32).toString('hex'); googlePending.set(pending, {subject: identity.sub, expires: Date.now() + 5 * 60 * 1000});
+    res.cookie('trivia_google_pending', pending, {httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api/auth/google', maxAge: 5 * 60 * 1000});
+    return res.json({needsUsername: true});
+  });
+  app.post('/api/auth/google/register', (req, res) => {
+    if (!googleTransportOK(req)) return res.status(403).json({error: 'Google requiere HTTPS o localhost.'});
+    if (!googleClientId) return res.status(503).json({error: 'Google no está configurado.'});
+    if (limit(req, res)) return;
+    const pending = readCookie(req.headers.cookie, 'trivia_google_pending');
+    const entry = pending && googlePending.get(pending);
+    if (!entry || entry.expires <= Date.now()) return res.status(400).json({error: 'El registro ha caducado. Vuelve a iniciar con Google.'});
+    try {
+      const result = accounts.registerGoogle(entry.subject, req.body?.username);
+      if (!result.ok) return res.status(400).json(result);
+      googlePending.delete(pending!); res.clearCookie('trivia_google_pending', {path: '/api/auth/google'});
+      accounts.revoke(readSessionCookie(req.headers.cookie)); setCookie(req, res, accounts.createSession(result.user), 7 * 24 * 60 * 60 * 1000);
+      return res.status(201).json({ok: true, user: result.user});
+    } catch { return res.status(500).json({error: 'No se pudo completar el registro.'}); }
+  });
   app.get('/api/auth/me', (req, res) => {
     const user = accounts.session(readSessionCookie(req.headers.cookie));
     let guest = readGuestCookie(req.headers.cookie);

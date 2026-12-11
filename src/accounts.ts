@@ -31,6 +31,7 @@ export class AccountStore {
     this.db = new DatabaseSync(filename);
     this.db.exec(`PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS google_identities (subject TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS user_emails (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, email TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS guest_trials (token_hash TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL);
@@ -87,6 +88,27 @@ export class AccountStore {
     const hash = await passwordHash(password, row?.salt ?? '00000000000000000000000000000000');
     const expected = row ? Buffer.from(row.password_hash, 'hex') : Buffer.alloc(64);
     return timingSafeEqual(hash, expected) && row ? { id: row.id, username: row.username } : null;
+  }
+  googleUser(subject: string): Account | null {
+    const row = this.db.prepare('SELECT users.id, users.username FROM users JOIN google_identities ON users.id = google_identities.user_id WHERE google_identities.subject = ?').get(subject);
+    return row ? { id: String(row.id), username: String(row.username) } : null;
+  }
+  registerGoogle(subject: string, name: unknown): {ok: true; user: Account} | {ok: false; error: string} {
+    const username = canonicalUsername(name);
+    if (!username) return { ok: false, error: 'El usuario debe tener entre 3 y 20 letras sin acentos, números o guiones bajos.' };
+    const id = randomUUID();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      if (this.googleUser(subject)) { this.db.exec('ROLLBACK'); return {ok: false, error: 'Esta cuenta de Google ya está registrada. Inicia sesión de nuevo.'}; }
+      this.db.prepare('INSERT INTO users (id, username, salt, password_hash) VALUES (?, ?, ?, ?)').run(id, username, randomBytes(16).toString('hex'), randomBytes(64).toString('hex'));
+      this.db.prepare('INSERT INTO google_identities (subject, user_id) VALUES (?, ?)').run(subject, id);
+      this.db.exec('COMMIT');
+      return {ok: true, user: {id, username}};
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      if (this.isReserved(username)) return {ok: false, error: 'Este nombre de usuario ya está registrado.'};
+      throw error;
+    }
   }
   createSession(user: Account): string {
     const token = randomBytes(32).toString('hex');
