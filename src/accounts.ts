@@ -27,7 +27,7 @@ async function passwordHash(password: string, salt: string): Promise<Buffer> {
 
 export class AccountStore {
   private db: DatabaseSync;
-  constructor(filename: string) {
+  constructor(filename: string, private readonly requireVerifiedEmail = false) {
     this.db = new DatabaseSync(filename);
     this.db.exec(`PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
@@ -36,7 +36,10 @@ export class AccountStore {
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS guest_trials (token_hash TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS match_history (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, played_at INTEGER NOT NULL, outcome TEXT NOT NULL, reason TEXT NOT NULL, mode TEXT NOT NULL, correct INTEGER NOT NULL, incorrect INTEGER NOT NULL, timeout INTEGER NOT NULL, best_streak INTEGER NOT NULL, damage_dealt INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS match_history_user ON match_history(user_id, played_at DESC);`);
+      CREATE INDEX IF NOT EXISTS match_history_user ON match_history(user_id, played_at DESC);
+      CREATE TABLE IF NOT EXISTS verified_emails (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS email_actions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, purpose TEXT NOT NULL CHECK(purpose IN ('verify', 'reset')), expires_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS email_actions_user_purpose ON email_actions(user_id, purpose);`);
   }
   isReserved(name: unknown): boolean {
     const username = canonicalUsername(name);
@@ -89,6 +92,7 @@ export class AccountStore {
     const expected = row ? Buffer.from(row.password_hash, 'hex') : Buffer.alloc(64);
     return timingSafeEqual(hash, expected) && row ? { id: row.id, username: row.username } : null;
   }
+  hasGoogleIdentity(userId: string): boolean { return !!this.db.prepare('SELECT subject FROM google_identities WHERE user_id = ?').get(userId); }
   googleUser(subject: string): Account | null {
     const row = this.db.prepare('SELECT users.id, users.username FROM users JOIN google_identities ON users.id = google_identities.user_id WHERE google_identities.subject = ?').get(subject);
     return row ? { id: String(row.id), username: String(row.username) } : null;
@@ -119,7 +123,7 @@ export class AccountStore {
   session(token: unknown): Account | null {
     if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null;
     const row = this.db.prepare('SELECT users.id, users.username FROM sessions JOIN users ON sessions.user_id = users.id WHERE sessions.token_hash = ? AND sessions.expires_at > ?').get(digest(token), Date.now());
-    return row ? { id: String(row.id), username: String(row.username) } : null;
+    return row && (!this.requireVerifiedEmail || this.hasVerifiedEmail(String(row.id)) || this.hasGoogleIdentity(String(row.id))) ? { id: String(row.id), username: String(row.username) } : null;
   }
   revoke(token: unknown): void { if (typeof token === 'string' && /^[0-9a-f]{64}$/.test(token)) this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(digest(token)); }
   createGuestTrial(): string {
@@ -173,6 +177,55 @@ export class AccountStore {
       COALESCE(SUM(correct), 0) AS correct, COALESCE(SUM(incorrect), 0) AS incorrect,
       COALESCE(SUM(timeout), 0) AS timeout, COALESCE(MAX(best_streak), 0) AS bestStreak
       FROM match_history WHERE user_id = ?`).get(userId);
+  }
+  hasVerifiedEmail(userId: string): boolean {
+    return !!this.db.prepare('SELECT user_id FROM verified_emails WHERE user_id = ?').get(userId);
+  }
+  issueEmailAction(rawEmail: unknown, purpose: 'verify' | 'reset', now = Date.now()): { email: string; token: string } | null {
+    const email = canonicalEmail(rawEmail);
+    if (!email) return null;
+    const row = this.db.prepare('SELECT user_id FROM user_emails WHERE email = ?').get(email) as { user_id: string } | undefined;
+    if (!row || (purpose === 'reset' && !this.hasVerifiedEmail(row.user_id)) || (purpose === 'verify' && this.hasVerifiedEmail(row.user_id))) return null;
+    const recent = this.db.prepare('SELECT expires_at FROM email_actions WHERE user_id = ? AND purpose = ? ORDER BY expires_at DESC LIMIT 1').get(row.user_id, purpose) as { expires_at: number } | undefined;
+    if (recent && recent.expires_at > now + 29 * 60 * 1000) return null;
+    const token = randomBytes(32).toString('hex');
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('DELETE FROM email_actions WHERE expires_at <= ? OR (user_id = ? AND purpose = ?)').run(now, row.user_id, purpose);
+      this.db.prepare('INSERT INTO email_actions (token_hash, user_id, purpose, expires_at) VALUES (?, ?, ?, ?)').run(digest(token), row.user_id, purpose, now + 30 * 60 * 1000);
+      this.db.exec('COMMIT');
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+    return { email, token };
+  }
+  async verifyEmail(token: unknown, password: unknown): Promise<boolean> {
+    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token) || !validPassword(password)) return false;
+    const row = this.db.prepare("SELECT user_id FROM email_actions WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ?").get(digest(token), Date.now()) as { user_id: string } | undefined;
+    if (!row) return false;
+    const salt = randomBytes(16).toString('hex'), hash = await passwordHash(password, salt);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const consumed = this.db.prepare("DELETE FROM email_actions WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ?").run(digest(token), Date.now());
+      if (Number(consumed.changes) !== 1) { this.db.exec('ROLLBACK'); return false; }
+      this.db.prepare('UPDATE users SET salt = ?, password_hash = ? WHERE id = ?').run(salt, hash.toString('hex'), row.user_id);
+      this.db.prepare('INSERT OR IGNORE INTO verified_emails (user_id) VALUES (?)').run(row.user_id);
+      this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.user_id);
+      this.db.exec('COMMIT'); return true;
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+  async resetPassword(token: unknown, password: unknown, now = Date.now()): Promise<string | null> {
+    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token) || !validPassword(password)) return null;
+    const row = this.db.prepare("SELECT user_id FROM email_actions WHERE token_hash = ? AND purpose = 'reset' AND expires_at > ?").get(digest(token), now) as { user_id: string } | undefined;
+    if (!row) return null;
+    const salt = randomBytes(16).toString('hex'), hash = await passwordHash(password, salt);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const consumed = this.db.prepare("DELETE FROM email_actions WHERE token_hash = ? AND purpose = 'reset' AND expires_at > ?").run(digest(token), Date.now());
+      if (Number(consumed.changes) !== 1) { this.db.exec('ROLLBACK'); return null; }
+      this.db.prepare('UPDATE users SET salt = ?, password_hash = ? WHERE id = ?').run(salt, hash.toString('hex'), row.user_id);
+      this.db.prepare('DELETE FROM email_actions WHERE user_id = ?').run(row.user_id);
+      this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.user_id);
+      this.db.exec('COMMIT'); return row.user_id;
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
   close(): void { this.db.close(); }
 }

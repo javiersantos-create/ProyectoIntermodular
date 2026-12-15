@@ -8,6 +8,11 @@
   const emailDialog = document.querySelector('#email-dialog');
   const emailForm = document.querySelector('#email-auth-form');
   const emailStatus = document.querySelector('#email-status');
+  const emailNote = document.querySelector('#email-dialog-note');
+  const recovery = document.querySelector('#email-recovery');
+  const confirmForm = document.querySelector('#email-confirm-form');
+  const confirmPassword = document.querySelector('#email-new-password');
+  let confirmAction = null, confirmToken = null;
   const joinForm = document.querySelector('#join-form');
   const characterSelect = document.querySelector('#character-select');
   const lobbyControls = document.querySelector('#lobby-controls');
@@ -86,9 +91,15 @@
     } catch { googleStatus.textContent = 'No se pudo conectar con el servidor.'; }
   });
   document.querySelector('#home-account').addEventListener('click', () => {
-    providerMessage.textContent = 'Elige cómo quieres acceder.';
+    providerMessage.textContent = 'Comprobando los accesos disponibles…';
     signIn.showModal();
     prepareGoogle();
+    fetch('/api/auth/me').then(response => response.json()).then(state => {
+      providerMessage.textContent = state.emailVerificationRequired ? 'Verifica tu correo para acceder.' : 'Correo disponible para pruebas locales.';
+      emailNote.textContent = state.emailVerificationRequired ? 'Al crear una cuenta recibirás un enlace para verificar tu correo y elegir tu contraseña.' : 'Prueba local: usa datos ficticios. El correo aún no se verifica.';
+      recovery.hidden = !state.emailVerificationRequired;
+      document.querySelector('#account-access-note').textContent = state.emailVerificationRequired ? 'Puedes acceder con el usuario de una cuenta cuyo correo esté verificado.' : 'Puedes acceder con tu usuario y contraseña. El correo está disponible solo para pruebas locales.';
+    }).catch(() => { providerMessage.textContent = 'No se pudo comprobar la disponibilidad de los accesos.'; });
   });
   document.querySelector('#sign-in-close').addEventListener('click', () => signIn.close());
   signIn.querySelectorAll('[data-provider]').forEach(button => button.addEventListener('click', () => {
@@ -107,6 +118,7 @@
       const result = await response.json();
       if (!response.ok) { emailStatus.textContent = result.error ?? 'No se pudo completar la operación.'; return; }
       document.querySelector('#email-password').value = '';
+      if (result.verificationRequired) { emailStatus.textContent = 'Cuenta creada. Revisa tu correo y sigue el enlace para elegir tu contraseña.'; return; }
       if (!await loadAccount()) { emailStatus.textContent = 'No se pudo cargar la cuenta. Recarga la página.'; return; }
       socket.disconnect().connect();
       emailDialog.close();
@@ -114,6 +126,42 @@
     } catch { emailStatus.textContent = 'No se pudo conectar con el servidor.'; }
     finally { buttons.forEach(button => { button.disabled = false; }); }
   });
+  const requestEmail = async purpose => {
+    const email = document.querySelector('#email-address');
+    if (!email.checkValidity()) { emailStatus.textContent = 'Escribe un correo electrónico válido arriba.'; email.focus(); return; }
+    emailStatus.textContent = 'Enviando solicitud…';
+    try {
+      const response = await fetch('/api/auth/email/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value, purpose }) });
+      const result = await response.json(); emailStatus.textContent = result.message || result.error || 'No se pudo completar la solicitud.';
+    } catch { emailStatus.textContent = 'No se pudo conectar con el servidor.'; }
+  };
+  document.querySelector('#email-resend').addEventListener('click', () => requestEmail('verify'));
+  document.querySelector('#email-forgot').addEventListener('click', () => requestEmail('reset'));
+  confirmForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!confirmAction || !confirmToken) return;
+    const submit = document.querySelector('#email-confirm-submit'); submit.disabled = true;
+    emailStatus.textContent = 'Comprobando…';
+    try {
+      const response = await fetch(`/api/auth/email/${confirmAction}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: confirmToken, password: confirmPassword.value }) });
+      const result = await response.json();
+      emailStatus.textContent = result.message || result.error || 'No se pudo completar la solicitud.';
+      if (response.ok) { confirmToken = null; confirmAction = null; confirmPassword.value = ''; confirmForm.hidden = true; emailForm.hidden = false; recovery.hidden = false; emailNote.textContent = 'Ya puedes iniciar sesión con tu correo y contraseña.'; }
+    } catch { emailStatus.textContent = 'No se pudo conectar con el servidor.'; }
+    finally { submit.disabled = false; }
+  });
+  const handleEmailLink = () => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const tokenPurpose = fragment.has('verify') ? 'verify' : fragment.has('reset') ? 'reset' : null;
+    const tokenValue = tokenPurpose ? fragment.get(tokenPurpose) : null;
+    if (!tokenPurpose || !tokenValue || !/^[0-9a-f]{64}$/.test(tokenValue)) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    confirmAction = tokenPurpose; confirmToken = tokenValue; emailForm.hidden = true; recovery.hidden = true; confirmForm.hidden = false;
+    emailNote.textContent = tokenPurpose === 'verify' ? 'Elige una contraseña para verificar tu correo y activar la cuenta.' : 'Elige una contraseña nueva para recuperar tu cuenta.';
+    emailStatus.textContent = ''; if (!emailDialog.open) emailDialog.showModal();
+  };
+  window.addEventListener('hashchange', handleEmailLink);
+  handleEmailLink();
   document.querySelector('#existing-account').addEventListener('click', () => { signIn.close(); showApp(true); });
   document.querySelector('#home-return').addEventListener('click', () => showHome(true));
   document.querySelector('#account-return').addEventListener('click', () => showHome(true));

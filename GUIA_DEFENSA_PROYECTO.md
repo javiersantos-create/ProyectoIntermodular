@@ -29,7 +29,8 @@ El servidor utiliza por defecto `data/questions.sqlite` y `data/accounts.sqlite`
 
 - **questions**: `id` como clave primaria, categoría, dificultad de 1 a 5, enunciado, cuatro opciones guardadas como JSON y el índice de la respuesta correcta. Hay un índice por categoría y dificultad. Las preguntas iniciales se insertan si no existen; modificar el código semilla no implica actualizar automáticamente registros existentes.
 - **users**: identificador, nombre único, sal y hash de contraseña. El servidor normaliza el nombre antes de guardarlo; SQLite impone la restricción de unicidad.
-- **user_emails**: relaciona un usuario con un correo único. El sistema todavía no comprueba que la persona sea propietaria del correo.
+- **user_emails**: relaciona un usuario con un correo único. En modo local no se comprueba su propiedad; el modo verificado requiere configurar SMTP y HTTPS.
+- **verified_emails** y **email_actions**: registran qué cuentas han verificado el correo y guardan hashes de enlaces de un solo uso con fecha de caducidad; solo se usan para la verificación y recuperación configuradas.
 - **sessions**: almacena el hash del token de sesión, usuario y caducidad; el token original viaja mediante cookie.
 - **guest_trials**: registra la prueba de invitado y su caducidad, con un token resumido.
 - **match_history**: guarda resultados y estadísticas asociados a una cuenta; tiene un índice por usuario y fecha y limita el historial conservado por usuario.
@@ -50,7 +51,7 @@ Las contraseñas no se guardan en texto plano: se deriva un hash con `scrypt` y 
 
 **¿De dónde salen los sonidos nuevos?** Los efectos de victoria, derrota y empate se sintetizan con Web Audio en el navegador; se activan desde ajustes. Son tonos, no voces grabadas.
 
-**¿Qué falta?** Pruebas reales completas, validación de equilibrio, revisar las licencias y permisos de imágenes, despliegue permanente y seguridad de producción. Google y Apple no están configurados, y el correo no está verificado. La funcionalidad de idiomas adicionales sigue pendiente.
+**¿Qué falta?** Pruebas reales completas, validación de equilibrio, revisar las licencias y permisos de imágenes, despliegue permanente y seguridad de producción. Google requiere un origen de producción y una prueba real en ese entorno; Apple se retiró por decisión del usuario. El flujo de verificación del correo debe configurarse y probarse con un proveedor real. La funcionalidad de idiomas adicionales sigue pendiente.
 
 ## Demostración local y por Internet
 

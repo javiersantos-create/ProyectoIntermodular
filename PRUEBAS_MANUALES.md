@@ -58,3 +58,5 @@ No publiques el servidor de pruebas en Internet. Un caso fallido o no probado de
 - [ ] Activa el sonido desde ajustes y comprueba los efectos diferentes de victoria, derrota y empate; siléncialo y comprueba que no suenan. Repite en móvil.
 
 - [ ] En una prueba HTTPS aislada, comprueba que la cookie del invitado es Secure y HttpOnly y que dos dispositivos en redes diferentes pueden completar una sala privada. Para usar un proxy local, sigue `GUIA_INTERNET.md`.
+
+- [ ] Con SMTP de pruebas y origen HTTPS configurados, registrar cuenta, verificar el correo, iniciar sesión, recuperar contraseña, comprobar que el enlace no se reutiliza y que las sesiones anteriores se cierran. No usar credenciales reales hasta revisar el despliegue.

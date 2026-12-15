@@ -3,6 +3,7 @@ import express from 'express';
 import { AccountStore, HistoryFilter } from './accounts';
 import { randomBytes } from 'node:crypto';
 import { verifyGoogleCredential } from './google-auth';
+import type { EmailDelivery } from './email-delivery';
 
 const COOKIE = 'trivia_session';
 const GUEST_COOKIE = 'trivia_guest';
@@ -17,7 +18,7 @@ export const readGuestCookie = (header: string | undefined) => readCookie(header
 function setCookie(req: Request, res: Response, token: string, maxAge: number) {
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/', maxAge });
 }
-export function installAuth(app: Express, accounts: AccountStore, guestTrial = false, googleVerify = verifyGoogleCredential) {
+export function installAuth(app: Express, accounts: AccountStore, guestTrial = false, googleVerify = verifyGoogleCredential, emailDelivery?: EmailDelivery, onPasswordReset?: (userId: string) => void) {
   const attempts = new Map<string, { count: number; reset: number }>();
   app.use('/api/auth', express.json({ limit: '8kb' }));
   app.use('/api/auth', (req, res, next) => {
@@ -97,7 +98,7 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
       guest = accounts.createGuestTrial();
       res.cookie(GUEST_COOKIE, guest, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/', maxAge: 365 * 24 * 60 * 60 * 1000 });
     }
-    res.json({ user, guestTrialAvailable: guestTrial && !user ? accounts.guestTrialAvailable(guest) : null });
+    res.json({ user, emailVerificationRequired: !!emailDelivery, guestTrialAvailable: guestTrial && !user ? accounts.guestTrialAvailable(guest) : null });
   });
   app.get('/api/auth/history', (req, res) => {
     const user = accounts.session(readSessionCookie(req.headers.cookie));
@@ -108,6 +109,7 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
   });
   app.post('/api/auth/register', async (req, res) => {
     if (limit(req, res)) return;
+    if (emailDelivery) return res.status(403).json({ error: 'Para crear una cuenta, utiliza un correo verificable.' });
     try {
       const result = await accounts.register(req.body?.username, req.body?.password);
       if (!result.ok) return res.status(400).json(result);
@@ -120,18 +122,25 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
     if (limit(req, res)) return;
     try {
       const user = await accounts.login(req.body?.username, req.body?.password);
-      if (!user) return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+      if (!user || (emailDelivery && !accounts.hasVerifiedEmail(user.id))) return res.status(401).json({ error: 'Usuario o contraseña incorrectos, o correo pendiente de verificación.' });
       accounts.revoke(readSessionCookie(req.headers.cookie));
       setCookie(req, res, accounts.createSession(user), 7 * 24 * 60 * 60 * 1000);
       res.json({ ok: true, user });
     } catch { res.status(500).json({ error: 'No se pudo iniciar sesión.' }); }
   });
-  // El correo se usa solo para pruebas locales; aún no se verifica su propiedad.
+  // Sin proveedor SMTP configurado el correo es únicamente para pruebas locales.
   app.post('/api/auth/email/register', async (req, res) => {
     if (limit(req, res)) return;
     try {
       const result = await accounts.registerWithEmail(req.body?.username, req.body?.email, req.body?.password);
       if (!result.ok) return res.status(400).json(result);
+      if (emailDelivery) {
+        const action = accounts.issueEmailAction(req.body?.email, 'verify');
+        if (!action) return res.status(500).json({ error: 'No se pudo preparar la verificación.' });
+        try { await emailDelivery.send({ to: action.email, purpose: 'verify', token: action.token }); }
+        catch { return res.status(503).json({ error: 'La cuenta se ha creado, pero no se pudo enviar el correo. Solicita otro enlace.' }); }
+        return res.status(201).json({ ok: true, verificationRequired: true });
+      }
       accounts.revoke(readSessionCookie(req.headers.cookie));
       setCookie(req, res, accounts.createSession(result.user), 7 * 24 * 60 * 60 * 1000);
       res.status(201).json({ ok: true, user: result.user });
@@ -141,11 +150,41 @@ export function installAuth(app: Express, accounts: AccountStore, guestTrial = f
     if (limit(req, res)) return;
     try {
       const user = await accounts.loginWithEmail(req.body?.email, req.body?.password);
-      if (!user) return res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+      if (!user || (emailDelivery && !accounts.hasVerifiedEmail(user.id))) return res.status(401).json({ error: 'Correo o contraseña incorrectos, o correo pendiente de verificación.' });
       accounts.revoke(readSessionCookie(req.headers.cookie));
       setCookie(req, res, accounts.createSession(user), 7 * 24 * 60 * 60 * 1000);
       res.json({ ok: true, user });
     } catch { res.status(500).json({ error: 'No se pudo iniciar sesión.' }); }
+  });
+  const actionMessage = 'Si la dirección corresponde a una cuenta válida, recibirás un correo.';
+  app.post('/api/auth/email/action', async (req, res) => {
+    if (limit(req, res)) return;
+    if (!emailDelivery) return res.status(503).json({ error: 'La verificación por correo aún no está configurada.' });
+    const purpose = req.body?.purpose;
+    if (purpose !== 'verify' && purpose !== 'reset') return res.status(400).json({ error: 'Acción no válida.' });
+    try {
+      const action = accounts.issueEmailAction(req.body?.email, purpose);
+      if (action) void emailDelivery.send({ to: action.email, purpose, token: action.token }).catch(() => {});
+    } catch { /* No se revela si la cuenta existe o si el envío ha fallado. */ }
+    res.json({ ok: true, message: actionMessage });
+  });
+  app.post('/api/auth/email/verify', async (req, res) => {
+    if (limit(req, res)) return;
+    if (!emailDelivery) return res.status(503).json({ error: 'La verificación por correo aún no está configurada.' });
+    try {
+      if (!await accounts.verifyEmail(req.body?.token, req.body?.password)) return res.status(400).json({ error: 'Enlace no válido, caducado o contraseña no válida.' });
+      res.json({ ok: true, message: 'Correo verificado. Ya puedes iniciar sesión.' });
+    } catch { res.status(500).json({ error: 'No se pudo verificar el correo.' }); }
+  });
+  app.post('/api/auth/email/reset', async (req, res) => {
+    if (limit(req, res)) return;
+    if (!emailDelivery) return res.status(503).json({ error: 'La recuperación por correo aún no está configurada.' });
+    try {
+      const userId = await accounts.resetPassword(req.body?.token, req.body?.password);
+      if (!userId) return res.status(400).json({ error: 'Enlace no válido, caducado o contraseña no válida.' });
+      onPasswordReset?.(userId);
+      res.json({ ok: true, message: 'Contraseña actualizada. Ya puedes iniciar sesión.' });
+    } catch { res.status(500).json({ error: 'No se pudo actualizar la contraseña.' }); }
   });
   app.post('/api/auth/logout', (req, res) => {
     accounts.revoke(readSessionCookie(req.headers.cookie));

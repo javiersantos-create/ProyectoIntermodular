@@ -11,6 +11,7 @@ import { Warmup } from './warmup';
 import { characters } from './characters';
 import { AccountStore } from './accounts';
 import { installAuth, readSessionCookie, readGuestCookie } from './auth';
+import { createEmailDelivery, type EmailDelivery } from './email-delivery';
 import { mkdirSync } from 'node:fs';
 
 type Powerup = 'shield' | 'lifesteal' | 'fog';
@@ -18,7 +19,7 @@ type BotLevel = 'easy' | 'normal' | 'hard';
 type MatchStats = { correct: number; incorrect: number; timeout: number; bestStreak: number; damageDealt: number };
 const emptyStats = (): MatchStats => ({ correct: 0, incorrect: 0, timeout: 0, bestStreak: 0, damageDealt: 0 });
 type Player = { id: string; name: string; secret: string; accountId: string | null; guestToken: string | null; socketId: string | null; botLevel: BotLevel | null; health: number; characterId: string | null; streak: number; stats: MatchStats; difficulty: number; categoryOrder: string[]; lastQuestionId: string | null; usedQuestions: Set<string>; inventory: Powerup[]; shield: boolean; lifesteal: boolean; fogUntil: number; completed: Set<string>; specialtyCorrect: number; ultimateUsed: boolean; reconnectDeadline?: number; reconnectTimer?: ReturnType<typeof setTimeout> };
-type Config = { trustLoopbackProxy?: boolean; accountDbPath?: string; questionDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
+type Config = { emailDelivery?: EmailDelivery; trustLoopbackProxy?: boolean; accountDbPath?: string; questionDbPath?: string; enforceGuestTrial?: boolean; questionMs?: number; feedbackMs?: number; matchMs?: number; damage?: number; reconnectMs?: number; rematchMs?: number; offerMs?: number; botDelayMs?: number; botAccuracy?: number; drawPowerups?: () => Powerup[]; orderCategories?: (categories: string[]) => string[]; orderAnswers?: (answers: string[]) => string[] };
 type Handler = (...args: any[]) => void;
 type RoomKind = 'public' | 'private' | 'bot';
 type Room = { kind: RoomKind; code: string | null; canJoin: () => boolean; isEmpty: () => boolean; dispose: () => void; attach: (socket: Socket) => { join: Handler; resume: Handler; detach: () => void } };
@@ -60,10 +61,13 @@ export function createGameServer(options: Config = {}) {
   });
   // Solo se confía en un proxy local cuando el despliegue lo configura expresamente.
   if (options.trustLoopbackProxy) app.set('trust proxy', 'loopback');
-  const accounts = new AccountStore(options.accountDbPath ?? ':memory:');
+  const accounts = new AccountStore(options.accountDbPath ?? ':memory:', !!options.emailDelivery);
   const questionStore = new QuestionStore(options.questionDbPath ?? ':memory:', seedQuestions);
   const questions = questionStore.all();
-  installAuth(app, accounts, options.enforceGuestTrial ?? false);
+  const authenticatedSockets = new Map<string, string>();
+  installAuth(app, accounts, options.enforceGuestTrial ?? false, undefined, options.emailDelivery, userId => {
+    for (const [socketId, accountId] of authenticatedSockets) if (accountId === userId) io.sockets.sockets.get(socketId)?.disconnect(true);
+  });
   app.use(express.static(path.resolve(process.cwd(), 'public')));
   app.use('/assets', express.static(path.resolve(process.cwd(), 'imagenes')));
   app.get('/api/characters', (_req, res) => res.json(characters));
@@ -382,6 +386,7 @@ export function createGameServer(options: Config = {}) {
       if (typeof secret !== 'string' || findSocket(socket.id)) return ack({ ok: false });
       const p = [...players.values()].find((item) => item.botLevel === null && item.secret === secret);
       if (!p || p.socketId || phase !== 'playing' || !p.reconnectDeadline || performance.now() >= p.reconnectDeadline || performance.now() >= matchDeadline) return ack({ ok: false });
+      if (p.accountId && accounts.session(readSessionCookie(socket.handshake.headers.cookie))?.id !== p.accountId) return ack({ ok: false });
       clearTimeout(p.reconnectTimer); p.reconnectTimer = undefined; p.reconnectDeadline = undefined; p.socketId = socket.id;
       ack({ ok: true, id: p.id }); publishPlayers();
       if ([...players.values()].every(isConnected)) {
@@ -454,6 +459,9 @@ export function createGameServer(options: Config = {}) {
     return code;
   };
   io.on('connection', (socket) => {
+    const connectedAccount = accounts.session(readSessionCookie(socket.handshake.headers.cookie));
+    if (connectedAccount) authenticatedSockets.set(socket.id, connectedAccount.id);
+    socket.once('disconnect', () => authenticatedSockets.delete(socket.id));
     socket.on('join', (raw: unknown, ack: unknown) => {
       if (typeof ack !== 'function') return;
       if (attachments.has(socket.id)) return ack({ ok: false, error: 'Ya estás en una sala.' });
@@ -510,7 +518,11 @@ if (require.main === module) {
   if (trustLoopbackProxy && host !== '127.0.0.1' && host !== '::1') throw new Error('El proxy local exige TRIVIA_HOST=127.0.0.1 o ::1.');
   const dataDir = path.resolve(process.env.TRIVIA_DATA_DIR || path.join(process.cwd(), 'data'));
   mkdirSync(dataDir, { recursive: true });
-  const server = createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), questionDbPath: path.join(dataDir, 'questions.sqlite'), enforceGuestTrial: true, trustLoopbackProxy });
+  const emailEnabled = process.env.TRIVIA_EMAIL_VERIFICATION === '1';
+  const smtpUrl = process.env.TRIVIA_SMTP_URL, emailFrom = process.env.TRIVIA_EMAIL_FROM, publicOrigin = process.env.TRIVIA_PUBLIC_ORIGIN;
+  if (emailEnabled && (!smtpUrl || !emailFrom || !publicOrigin)) throw new Error('Para verificar correo configura SMTP, remitente y origen HTTPS.');
+  const emailDelivery = emailEnabled ? createEmailDelivery(smtpUrl!, emailFrom!, publicOrigin!) : undefined;
+  const server = createGameServer({ accountDbPath: path.join(dataDir, 'accounts.sqlite'), questionDbPath: path.join(dataDir, 'questions.sqlite'), enforceGuestTrial: true, trustLoopbackProxy, emailDelivery });
   let stopping = false;
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
     if (stopping) return;

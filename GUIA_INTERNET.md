@@ -32,6 +32,10 @@ La carpeta `trivia-demo-datos` conserva sus bases de datos entre reinicios. No l
 
 ## Antes de invitar al público de forma permanente
 
-Se necesita una infraestructura con almacenamiento persistente, dominio estable y HTTPS, copias y restauración probadas, revisión de seguridad y privacidad, verificación y recuperación del correo, límites de abuso y permisos de las imágenes y sonidos. Google y Apple requieren configuración y credenciales de los proveedores; el enlace aleatorio de una prueba rápida no las sustituye. Consulta `CONFIGURACION_ACCESO.md` y `PLAN_ENTREGA.md`.
+Se necesita una infraestructura con almacenamiento persistente, dominio estable y HTTPS, copias y restauración probadas, revisión de seguridad y privacidad, verificación y recuperación del correo, límites de abuso y permisos de las imágenes y sonidos. Google requiere un origen autorizado y configuración del proveedor; el enlace aleatorio de una prueba rápida no los sustituye. Apple se retiró a petición del usuario. Consulta `CONFIGURACION_ACCESO.md` y `PLAN_ENTREGA.md`.
 
 El servidor comprueba que la cabecera `Origin`, cuando un navegador la envía al iniciar la conexión de juego, coincida con el host solicitado; también limita el tamaño de mensajes Socket.IO. Esto reduce algunos riesgos, pero no sustituye límites de tráfico, supervisión ni una auditoría de seguridad antes de la publicación permanente.
+
+## Hostinger y conexión de juego
+
+La documentación de Hostinger indica que los planes web y cloud no admiten WebSockets entrantes. Se ha probado localmente una partida usando exclusivamente HTTP long-polling de Socket.IO, pero no se ha verificado con el proxy ni el plan real. Hace falta probar búsqueda pública, reconexión y persistencia en ese alojamiento antes de considerarlo apto. Ver `INSTALACION_MOVIL.md` y https://www.hostinger.com/support/hostinger-node-js-limits-for-web-and-cloud-plans/.

@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Trivia Fighter",
+  "short_name": "Trivia Fighter",
+  "description": "Responde preguntas y combate contra un rival o la IA.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101521",
+  "theme_color": "#101521",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

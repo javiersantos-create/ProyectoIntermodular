@@ -1,3 +1,5 @@
+import { preguntasRevisadas } from './preguntas-revisadas-2026-12';
+
 export interface Question {
   id: string;
   text: string;
@@ -8,7 +10,7 @@ export interface Question {
 }
 
 // Banco en español: ocho categorías y cinco niveles; requiere revisión editorial continua.
-export const questions: Question[] = [
+const preguntasOriginales: Question[] = [
   { id: 'geo-1', category: 'Geografía', difficulty: 1, text: '¿Cuál es la capital de Francia?', options: ['Roma', 'París', 'Lisboa', 'Berlín'], correctIndex: 1 },
   { id: 'sci-1', category: 'Ciencias', difficulty: 1, text: '¿Qué planeta es conocido como el planeta rojo?', options: ['Marte', 'Venus', 'Júpiter', 'Neptuno'], correctIndex: 0 },
   { id: 'hist-1', category: 'Historia', difficulty: 1, text: '¿En qué continente nació el Imperio romano?', options: ['Asia', 'América', 'Europa', 'Oceanía'], correctIndex: 2 },
@@ -139,3 +141,5 @@ export const questions: Question[] = [
   { id: "eco-4-ampliacion", category: "Economía y Política", difficulty: 4, text: "¿Qué significan las siglas IPC en economía?", options: ["Índice de Precios de Consumo", "Impuesto Público de Comercio", "Índice de Producción Cultural", "Interés Privado de Crédito"], correctIndex: 0 },
   { id: "eco-5-ampliacion", category: "Economía y Política", difficulty: 5, text: "¿Cómo se llama una moneda extranjera?", options: ["Divisa", "Arancel", "Factura", "Nómina"], correctIndex: 0 },
 ];
+
+export const questions: Question[] = [...preguntasOriginales, ...preguntasRevisadas];

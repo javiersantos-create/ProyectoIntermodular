@@ -5,7 +5,7 @@ Actualizado el 9 de diciembre de 2026. Este documento distingue el prototipo exi
 ## Funcionando en el prototipo
 
 - Partidas de dos jugadores con salas públicas y privadas, duración máxima de tres minutos, preguntas independientes y dificultad adaptativa.
-- Rival simulado con tres niveles, invitado de una partida por navegador y cuentas locales con nombre único y acceso por correo para pruebas sin verificación de propiedad.
+- Rival simulado con tres niveles, invitado de una partida por navegador y cuentas locales con nombre único y un flujo opcional de verificación y recuperación de correo, pendiente de configuración SMTP y prueba real.
 - Ocho personajes y escenarios ilustrados, especialidad, rachas, dos comodines por partida y ataque especial. Una revisión visual añade recortes transparentes y movimiento de ilustraciones completas; necesita revisión en dispositivos reales.
 - Reconexión, revancha, historial privado para cuentas y estadísticas de las partidas guardadas.
 - Interfaz web en castellano, diseño horizontal inicial para móvil, ajustes de sonido y música; las animaciones permanecen activas, salvo la preferencia del sistema para reducir movimiento.
@@ -20,7 +20,7 @@ El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestr
 ## Prioridad 1: hacer una entrega demostrable
 
 1. Seguir `PRUEBAS_MANUALES.md` y registrar los resultados en `REGISTRO_PRUEBAS.md`. Probar en navegador real el registro, la partida de invitado, el modo IA, las salas por código, la reconexión, la revancha y el historial. Comprobar dos jugadores y móviles horizontales; anotar y corregir fallos.
-2. Continuar revisando la lectura y exactitud de las 128 preguntas, sus respuestas y niveles; cinco enunciados ya tienen revisión puntual documentada en `FUENTES_PREGUNTAS.md`. Ampliar el banco si durante las pruebas se repite demasiado.
+2. Continuar revisando la lectura y exactitud de las 169 preguntas activas y las propuestas pendientes, sus respuestas y niveles; cinco enunciados ya tienen revisión puntual documentada en `FUENTES_PREGUNTAS.md`. Ampliar el banco si durante las pruebas se repite demasiado.
 3. Probar el equilibrio de daño, rachas, escudos, duración y frecuencia real del ataque especial. El ajuste de rotación permite cargarlo con nueve aciertos consecutivos en el escenario controlado, pero no garantiza su frecuencia en partidas reales.
 4. Seguir `GUIA_DEMOSTRACION.md` para comprobar una partida en dos dispositivos y preparar una copia segura de la base de datos si se necesitan cuentas de prueba persistentes. La conectividad y la demostración real siguen pendientes de comprobar.
 5. Revisar con el equipo qué trabajo debe integrarse en `main` y qué cambios pertenecen a `Xavier`. Antes de cambiar, comprobar el estado de cada rama y sus cambios; `Santos`, `Xavier` y `main` se mantienen separados; consultar sus referencias actuales en Git en lugar de depender de una revisión anterior. Antes de integrar o cambiar de rama, comprobar de nuevo las referencias y el estado de trabajo.
@@ -28,7 +28,7 @@ El proyecto es todavía un prototipo local. Las pruebas automáticas no demuestr
 ## Pendiente antes de una publicación en Internet
 
 - Despliegue público funcional y elección de infraestructura adecuada al presupuesto; HTTPS, configuración de cookies y proxy, revisión de seguridad, límites contra abuso y copias de seguridad.
-- Inicio con Google y Apple, recuperación de contraseña, verificación del correo y administración de cuentas. La prueba de invitado por navegador se puede reiniciar borrando cookies o usando otro navegador.
+- Configurar el origen de Google para producción y probarlo; configurar y probar con un proveedor real la verificación y recuperación del correo y completar la administración de cuentas. Apple se retiró a petición del usuario. La prueba de invitado por navegador se puede reiniciar borrando cookies o usando otro navegador.
 - Revisión legal y de permisos de imágenes, música y contenido. Las ilustraciones y efectos actuales son provisionales.
 
 ## Funcionalidades y decisiones para contrastar con el diseño original

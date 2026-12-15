@@ -2,7 +2,13 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101521">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Trivia Fighter">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <title>Trivia Fighter - Sala de prueba</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/socket.io/socket.io.js" defer></script>
@@ -14,6 +20,7 @@
   <script src="/result-sounds.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/home-menu.js" defer></script>
+  <script src="/install.js" defer></script>
 </head>
 <body>
   <aside class="rotate-notice" aria-label="Orientación del dispositivo">
@@ -21,11 +28,18 @@
   </aside>
   <section id="home-menu" class="home-menu" aria-label="Menú principal de Trivia Fighter" hidden>
     <img class="home-art" src="/assets/pantallaPrincipal/menu-trivia.jpg" alt="Trivia Fighter, escenario de combate">
+    <button id="install-open" class="install-open" type="button" aria-haspopup="dialog">Instalar juego</button>
     <div class="home-actions">
       <button id="home-play" type="button">Jugar</button>
       <button id="home-account" type="button" aria-haspopup="dialog">Iniciar sesión o crear cuenta</button>
     </div>
   </section>
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <div class="sign-in-heading"><h2 id="install-title">Instalar Trivia Fighter</h2><button id="install-close" class="sign-in-close" type="button" aria-label="Cerrar">×</button></div>
+    <p>Abre el juego como aplicación desde la pantalla de inicio:</p>
+    <ul><li><strong>iPhone:</strong> en Safari, pulsa Compartir y después «Añadir a pantalla de inicio».</li><li><strong>Android:</strong> en Chrome, abre el menú y selecciona «Instalar aplicación» o «Añadir a pantalla de inicio».</li></ul>
+    <p>La partida necesita conexión a Internet y un servidor disponible.</p>
+  </dialog>
   <dialog id="sign-in-dialog" aria-labelledby="sign-in-title" aria-describedby="sign-in-description">
     <div class="sign-in-heading"><h2 id="sign-in-title">Iniciar sesión</h2><button id="sign-in-close" class="sign-in-close" type="button" aria-label="Cerrar">×</button></div>
     <p id="sign-in-description">Elige cómo quieres acceder a Trivia Fighter.</p>
@@ -49,8 +63,16 @@
       <label>Contraseña<input id="email-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
       <label>Usuario <small>(solo al crear cuenta)</small><input id="email-username" autocomplete="username" minlength="3" maxlength="20" placeholder="Tu nombre único"></label>
       <div class="email-actions"><button type="submit" value="login">Iniciar sesión</button><button type="submit" value="register">Crear cuenta</button></div>
-      <p id="email-status" role="status" aria-live="polite"></p>
     </form>
+    <div id="email-recovery" class="email-recovery" hidden>
+      <button id="email-resend" type="button">Reenviar verificación</button>
+      <button id="email-forgot" type="button">He olvidado mi contraseña</button>
+    </div>
+    <form id="email-confirm-form" hidden>
+      <label id="email-confirm-label">Elige una contraseña<input id="email-new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <button id="email-confirm-submit" type="submit">Continuar</button>
+    </form>
+    <p id="email-status" role="status" aria-live="polite"></p>
   </dialog>
     <details class="setup-settings">
       <summary aria-label="Ajustes" title="Ajustes">⚙</summary>
@@ -71,7 +93,7 @@
       <button id="account-return" class="account-return" type="button">← Volver al menú</button>
     <section id="account-panel" aria-labelledby="account-title">
       <h2 id="account-title">Tu cuenta</h2>
-      <p class="note">También puedes acceder con tu nombre de usuario y contraseña. El acceso por correo está disponible solo para pruebas locales; Google debe estar configurado.</p>
+      <p id="account-access-note" class="note">Puedes acceder con tu usuario y contraseña. El correo está disponible solo para pruebas locales; Google debe estar configurado.</p>
       <p class="note">Puedes iniciar una partida de prueba como invitado. Para jugar después, crea una cuenta o inicia sesión. Los usuarios registrados se muestran con @.</p>
       <form id="account-form">
         <label for="account-username">Nombre de usuario</label>
